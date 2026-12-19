@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=BTW
+GenericName=Package Manager
+Comment=Browse and manage software on Arch Linux
+Exec=btw
+Icon=dev.btw.Catalog
+Terminal=false
+Categories=System;PackageManager;
+Keywords=software;packages;pacman;AUR;Flatpak;AppImage;Snap;
+StartupNotify=true
+StartupWMClass=dev.btw.Catalog

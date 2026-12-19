@@ -1,0 +1,10 @@
+/TO DELETE/
+/runtime/
+/dist/
+/.fvm/
+/catalog/target/
+/app/build/
+/app/.dart_tool/
+/app/.flutter-plugins-dependencies
+/app/linux/flutter/ephemeral/
+/app/linux/flutter/generated_*
