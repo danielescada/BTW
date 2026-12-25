@@ -1,11 +1,11 @@
 # <img src="packaging/dev.btw.Catalog.svg" width="38" alt=""> BTW
 
-[Português](#português) · [English](#english) · [MIT](LICENSE)
+[Português](#português) · [English](#english) · [0.1.0](https://github.com/danielescada/BTW/releases/tag/0.1.0) · [MIT](LICENSE)
 
 **Um gerenciador de pacotes para Arch Linux.** Escolha o aplicativo e depois a fonte.<br>
 **A package manager for Arch Linux.** Pick the app first, then choose where to get it.
 
-![Heroic no BTW com opções de fonte, canal e compilação · Heroic in BTW with source, channel and build options](docs/screenshots/heroic.png)
+![Heroic com opções do AUR e do Flatpak · Heroic with AUR and Flatpak options](docs/screenshots/heroic.png)
 
 | Firefox · Flatpak | Revisão · Review | Aparência · Appearance |
 | :---: | :---: | :---: |
@@ -13,54 +13,64 @@
 
 ## Português
 
-O BTW reúne os repositórios do Arch, o AUR via Paru, Flatpak, AppImage e Snap. Quando identifica o mesmo aplicativo em várias fontes, ele mostra um único ícone. Clique no Heroic, por exemplo, para comparar o Flatpak com as versões do AUR e escolher entre um pacote pré-compilado e uma compilação local.
+O BTW reúne os repositórios do Arch, o AUR via Paru, Flatpak, AppImage e Snap. Quando reconhece o mesmo aplicativo em várias fontes, mostra um único ícone. Clique no Heroic, por exemplo, para comparar o Flatpak com as variantes do AUR, escolher o canal e decidir se quer compilar localmente.
+
+### Instalar a versão 0.1.0
+
+Para Arch Linux x86_64, baixe o [pacote do Arch](https://github.com/danielescada/BTW/releases/download/0.1.0/btw-0.1.0-1-x86_64.pkg.tar.zst) e o arquivo [SHA256SUMS](https://github.com/danielescada/BTW/releases/download/0.1.0/SHA256SUMS) na mesma pasta. Abra um terminal nela e execute a instalação se a verificação passar.
+
+```sh
+sha256sum --check --ignore-missing SHA256SUMS &&
+  sudo pacman -U ./btw-0.1.0-1-x86_64.pkg.tar.zst
+```
+
+Abra **BTW** pelo menu ou execute `btw` como usuário comum. Para testar sem instalar, extraia a [versão portátil](https://github.com/danielescada/BTW/releases/download/0.1.0/btw-0.1.0-linux-x86_64.tar.gz) e execute `./btw/btw` na pasta de extração. Ela também requer as bibliotecas do Arch.
 
 ### Primeiros passos
 
-1. Em **Aplicativos**, pesquise `firefox` ou refine a busca com `firefox flatpak`. Use **Pacotes** para localizar um pacote pelo nome exato.
-2. Clique no ícone para ver as opções. Em **Por que agrupar?**, confira ou corrija a associação entre pacotes. Use o marcador para salvar sua escolha.
-3. Clique em **Agendar instalação**. Abra **Fila → Revisar alterações** para conferir pacotes e comandos. Para prosseguir, clique em **Aplicar…** e confirme.
-4. Em **Configurações**, ajuste o idioma, a ordem das fontes e o tema. Escolha entre **Sistema**, **Claro**, **Escuro** e **OLED**.
+1. Pressione **Ctrl+F** e busque `firefox` ou `heroic source:aur`. Para localizar bibliotecas e utilitários, abra **Pacotes** com **Ctrl+2**.
+2. Clique no ícone para escolher a fonte. Use o marcador para salvar a preferência. Em **Por que agrupar?**, confira ou corrija a associação entre pacotes.
+3. Clique em **Agendar instalação** e abra a **Fila** com **Ctrl+K**. Em **Revisar alterações**, confira os comandos e as dependências antes de clicar em **Aplicar…**. Para o AUR, revise o `PKGBUILD` também no Paru.
+4. Em **Configurações**, escolha o idioma, a ordem das fontes e o tema entre **Sistema**, **Claro**, **Escuro** e **OLED**.
 
-Experimente buscar `duplicates` para encontrar aplicativos instalados mais de uma vez. Você pode escolher qual cópia abrir e manter as demais. Para levar sua seleção a outro computador, use **Configurações → Lista de programas**.
+### Novidades da 0.1.0
 
-O catálogo começa com os dados disponíveis no computador. Para o AUR, confira o `PKGBUILD` e as dependências antes de aprovar a compilação no Paru.
+- **Busca e comparação.** Use `duplicates` para encontrar cópias instaladas e `owns:/usr/bin/git` para identificar o pacote responsável por um arquivo.
+- **Troca de fonte.** Quando as cópias podem coexistir, instale a nova e confira seus dados antes de remover a anterior. A migração de dados é manual.
+- **Manutenção.** Veja por que uma dependência está instalada, consulte as notícias do Arch e revise a limpeza de caches e pacotes órfãos.
+- **Fila e lista de programas.** Retome uma fila pendente ou exporte sua seleção em JSON para outro computador. A restauração pede uma nova revisão.
+- **Integração com o desktop.** Abra apps instalados com um clique duplo ou arraste um arquivo `.AppImage` ou `.pkg.tar.zst` para conferir os detalhes.
 
-### Compilar e executar
-
-No Arch Linux x86_64, instale os [pré-requisitos](docs/guia.md#compilação). Na raiz do código-fonte da versão 0.1.0, execute como usuário comum.
-
-```sh
-fvm install
-(cd app && fvm flutter build linux --release)
-./btw
-```
-
-[Guia em português](docs/guia.md) · [Licença MIT](LICENSE)
+O catálogo inicial usa os dados locais. Consulte o [guia em português](docs/guia.md) para [configurar as fontes](docs/guia.md#fontes-de-aplicativos) ou [compilar o BTW](docs/guia.md#compilação).
 
 ## English
 
-BTW brings together Arch repositories, the AUR through Paru, Flatpak, AppImage and Snap. When it recognizes the same app across sources, it shows a single icon. Click Heroic, for example, to compare the Flatpak with AUR variants and choose a prebuilt package or a local build.
+BTW brings together Arch repositories, the AUR through Paru, Flatpak, AppImage and Snap. When it recognizes the same app across sources, it shows one icon. Click Heroic, for example, to compare Flatpak and AUR packages, choose a channel and decide whether to build locally.
+
+### Install 0.1.0
+
+On Arch Linux x86_64, download the [Arch package](https://github.com/danielescada/BTW/releases/download/0.1.0/btw-0.1.0-1-x86_64.pkg.tar.zst) and [SHA256SUMS](https://github.com/danielescada/BTW/releases/download/0.1.0/SHA256SUMS) into the same directory. Open a terminal there and install the package if verification succeeds.
+
+```sh
+sha256sum --check --ignore-missing SHA256SUMS &&
+  sudo pacman -U ./btw-0.1.0-1-x86_64.pkg.tar.zst
+```
+
+Launch **BTW** from the desktop menu or run `btw` as a regular user. To try it without installing, extract the [portable archive](https://github.com/danielescada/BTW/releases/download/0.1.0/btw-0.1.0-linux-x86_64.tar.gz) and run `./btw/btw` from the extraction directory. The portable build also requires Arch system libraries.
 
 ### Getting started
 
-1. In **Apps**, search for `firefox` or narrow the search with `firefox flatpak`. Use **Packages** to look up an exact package name.
-2. Click the icon to see your options. Use **Why grouped?** to inspect or correct a match. Bookmark your choice to remember it.
-3. Click **Queue install**. Open **Queue → Review changes** to check the packages and commands. To proceed, click **Apply…** and confirm.
+1. Press **Ctrl+F** and search for `firefox` or `heroic source:aur`. Open **Packages** with **Ctrl+2** to look up libraries and command-line tools.
+2. Click an icon to choose a source. Bookmark your preference. Under **Why grouped?**, check or correct the match.
+3. Click **Queue install** and open **Queue** with **Ctrl+K**. Select **Review changes** and check the commands and dependencies before clicking **Apply…**. For AUR packages, review the `PKGBUILD` again in Paru.
 4. In **Settings**, set your language, reorder sources and choose **System**, **Light**, **Dark** or **OLED**.
 
-Try searching for `duplicates` to find apps installed more than once. You can pick a copy to open and keep the others. To bring your selection to another computer, use **Settings → Software list**.
+### What’s new in 0.1.0
 
-BTW starts with the catalog data on your computer. For AUR packages, inspect the `PKGBUILD` and dependencies before approving the build in Paru.
+- **Search and comparison.** Try `duplicates` to find installed copies or `owns:/usr/bin/git` to identify the package that owns a file.
+- **Source switching.** When two copies can coexist, install the new one and check your files before removing the previous copy. You’ll need to migrate data yourself.
+- **Maintenance.** Trace an installed dependency, check Arch news and review cache and orphan cleanup.
+- **Queue and software list.** Resume a pending queue or export your selection as JSON for another computer. Restoring requires a fresh review.
+- **Desktop integration.** Double-click an installed app to open it or drop an `.AppImage` or `.pkg.tar.zst` file to inspect it.
 
-### Build and run
-
-On Arch Linux x86_64, install the [prerequisites](docs/guide.md#building) and run these commands as a regular user from the root of the 0.1.0 source tree.
-
-```sh
-fvm install
-(cd app && fvm flutter build linux --release)
-./btw
-```
-
-[English guide](docs/guide.md) · [MIT license](LICENSE)
+BTW starts with local catalog data. See the [English guide](docs/guide.md) to [configure sources](docs/guide.md#app-sources) or [build BTW](docs/guide.md#building).
