@@ -213,6 +213,7 @@ class _BrowserState extends State<Browser> {
       if (!mounted) return;
       if (manager.links.isNotEmpty) data.regroup(manager.links);
       catalog = data;
+      manager.verifySwitches(data);
       choices.clear();
       if (inventoryView == InventoryView.orphans) {
         inventoryView = InventoryView.all;

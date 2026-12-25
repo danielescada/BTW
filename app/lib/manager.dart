@@ -87,8 +87,43 @@ class Backend {
   }
 }
 
+/// UI state only. The provider receives a normal install without a removal.
+class SourceChange {
+  SourceChange(this.appId, this.old, this.target);
+  final String appId;
+  final Offer old, target;
+  static String family(Offer o) => switch (o.kind) {
+    'Arch' || 'AUR' || 'Local' => 'native',
+    'Flatpak' => 'flatpak:${o.origin.split(' · ').last}',
+    _ => o.kind,
+  };
+  static bool canSwitch(Offer old, Offer target) =>
+      old.installed.isNotEmpty &&
+      target.installed.isEmpty &&
+      !old.possible &&
+      !target.possible &&
+      (old.kind != 'AppImage' || old.managed) &&
+      (target.kind != 'AppImage' || target.upstream) &&
+      target.kind != 'Local' &&
+      family(old) != family(target);
+  String get description =>
+      '${old.source} (${old.package}) → ${target.source} (${target.package})';
+  Job get install => Job(Job.forOffer(target).data, switching: this);
+  Job? verifiedRemoval(Catalog catalog) {
+    if (!canSwitch(old, target)) return null;
+    final app = catalog.apps.where((a) => a.id == appId).firstOrNull;
+    if (app == null || !app.installations.any((o) => o.key == target.key))
+      return null;
+    final previous = app.installations
+        .where((o) => o.key == old.key && o.installed == old.installed)
+        .firstOrNull;
+    return previous == null ? null : Job.forOffer(previous);
+  }
+}
+
 class Job {
-  Job(this.data);
+  Job(this.data, {this.switching});
+  final SourceChange? switching;
   factory Job.forOffer(Offer o, [String? op]) => Job({
     ...o.target,
     'action':
@@ -268,6 +303,23 @@ class Manager extends ChangeNotifier {
   List<Json> history = [];
   final pending = <String, Job>{};
   List<Plan> steps = [];
+  final installedChanges = <SourceChange>[];
+  final previousCopies = <SourceChange, Job>{};
+
+  void verifySwitches(Catalog fresh) {
+    if (installedChanges.isEmpty) return;
+    previousCopies.clear();
+    for (final change in installedChanges) {
+      final old = change.verifiedRemoval(fresh);
+      if (old != null && !pending.containsKey(old.id)) {
+        saved[change.appId] = change.target.key;
+        previousCopies[change] = old;
+      }
+    }
+    installedChanges.clear();
+    save();
+  }
+
   Stage stage = Stage.editing;
   bool get busy => stage == Stage.running || stage == Stage.planning;
   bool get running => stage == Stage.running;
@@ -406,6 +458,8 @@ class Manager extends ChangeNotifier {
   void resetReview() {
     if (busy) return;
     stage = Stage.editing;
+    installedChanges.clear();
+    previousCopies.clear();
     problem = null;
     steps = [];
     terminal = null;
@@ -433,6 +487,18 @@ class Manager extends ChangeNotifier {
     steps = [];
     changed();
     try {
+      for (final job in pending.values) {
+        final change = job.switching;
+        if (change != null &&
+            (pending.containsKey(Job.forOffer(change.old).id) ||
+                pending.values.any(
+                  (j) => j.action == 'clean' && j.kind == 'Local',
+                ))) {
+          throw ProviderFailure(
+            'Keep ${change.old.package} installed while switching sources. Remove conflicting changes from the queue.',
+          );
+        }
+      }
       final data = await backend.read(
         'review',
         pending.values.map((j) => j.data).toList(),
@@ -474,7 +540,8 @@ class Manager extends ChangeNotifier {
           break;
         }
         for (final job in step.jobs) {
-          pending.remove(job.id);
+          final change = pending.remove(job.id)?.switching;
+          if (change != null) installedChanges.add(change);
           updates.remove(job.id);
         }
         record(step, 'Completed');

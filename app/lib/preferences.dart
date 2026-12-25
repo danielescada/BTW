@@ -258,7 +258,7 @@ class _PreferencesState extends State<Preferences> {
           Padding(padding: const EdgeInsets.only(bottom: 3), child: Text(row)),
         for (final row in widget.catalog.warnings) Note(row, danger: true),
         const SizedBox(height: 20),
-        Text('BTW 0.0.3  ·  Arch Linux', style: TextStyle(color: c.muted)),
+        Text('BTW 0.0.4  ·  Arch Linux', style: TextStyle(color: c.muted)),
       ],
       trailing: TextButton.icon(
         onPressed: widget.back,

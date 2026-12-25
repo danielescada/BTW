@@ -25,6 +25,121 @@ class Details extends StatelessWidget {
   final ValueChanged<Offer> choose;
   final VoidCallback bookmark, regroup;
 
+  Future<void> switchSource(
+    BuildContext context,
+    List<Offer> candidates,
+  ) async {
+    var old = candidates.first;
+    final choice = await showDialog<SourceChange>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, change) => AlertDialog(
+          title: Text('Switch ${app.name} to ${selected.kind}?'),
+          scrollable: true,
+          content: SizedBox(
+            width: 475,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (candidates.length > 1)
+                  DropdownButton<Offer>(
+                    value: old,
+                    isExpanded: true,
+                    items: [
+                      for (final o in candidates)
+                        DropdownMenuItem(
+                          value: o,
+                          child: Text('${o.source} · ${o.package}'),
+                        ),
+                    ],
+                    onChanged: (o) => change(() => old = o!),
+                  ),
+                SelectableText(SourceChange(app.id, old, selected).description),
+                const SizedBox(height: 14),
+                const Text(
+                  'Install the new copy first. Once both copies are verified, BTW will save the new choice and offer a separate removal for the old one.',
+                ),
+                const SizedBox(height: 10),
+                const Text(
+                  'Preferences and personal files are not migrated. Open the new copy and check your data before removing the previous one.',
+                ),
+                for (final o in [old, selected])
+                  if (o.kind == 'Flatpak')
+                    SelectableText('~/.var/app/${o.package}/', style: mono),
+                if (old.kind == 'Snap' || selected.kind == 'Snap')
+                  const SelectableText('~/snap/', style: mono),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () =>
+                  Navigator.pop(ctx, SourceChange(app.id, old, selected)),
+              child: const Text('Queue installation'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (choice != null && context.mounted)
+      await stageJob(context, manager, choice.install);
+  }
+
+  Future<void> manageCopies(BuildContext context) async {
+    final copy = await showDialog<Offer>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Installed copies · ${app.name}'),
+        scrollable: true,
+        content: SizedBox(
+          width: 480,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Choose a preferred copy. The others will stay installed unless you queue their removal.',
+              ),
+              for (final o in app.installations)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(symbol(o.kind)),
+                  title: Text(o.source),
+                  subtitle: Text(
+                    [
+                      o.package,
+                      o.channel,
+                      o.installed,
+                    ].where((v) => v.isNotEmpty).join(' · '),
+                  ),
+                  trailing: manager.has(Job.forOffer(o))
+                      ? const Icon(Icons.remove_circle_outline)
+                      : manager.saved[app.id] == o.key
+                      ? const Icon(Icons.bookmark)
+                      : const Icon(Icons.bookmark_border),
+                  onTap: manager.has(Job.forOffer(o))
+                      ? null
+                      : () => Navigator.pop(ctx, o),
+                ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+    if (!context.mounted || copy == null) return;
+    if (manager.saved[app.id] != copy.key) manager.remember(app.id, copy);
+    choose(copy);
+  }
+
   String facts(Offer o) {
     final p = app.metadata[o];
     return [
@@ -212,6 +327,17 @@ class Details extends StatelessWidget {
     final c = InkColors.of(context);
     final saved = manager.saved[app.id];
     final otherCopies = app.installations.where((o) => o.key != selected.key);
+    final candidates = otherCopies
+        .where((o) => SourceChange.canSwitch(o, selected))
+        .toList();
+    final canSwitch =
+        candidates.isNotEmpty &&
+        catalog.tools.contains(switch (selected.kind) {
+          'Arch' => 'pkexec',
+          'AppImage' => 'curl',
+          'AUR' => 'paru',
+          _ => selected.kind.toLowerCase(),
+        });
     final remembered = saved == selected.key;
     final stale =
         saved != null && !app.offers.any((o) => o.key == saved && !o.possible);
@@ -410,7 +536,25 @@ class Details extends StatelessWidget {
           runSpacing: 5,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            OfferAction(offer: selected, manager: manager, catalog: catalog),
+            if (app.installations.length > 1)
+              TextButton(
+                onPressed: () => manageCopies(context),
+                child: const Text('Manage copies'),
+              ),
+            if (canSwitch && !manager.has(Job.forOffer(selected)))
+              TextButton.icon(
+                icon: const Icon(Icons.swap_horiz, size: 18),
+                onPressed: manager.busy
+                    ? null
+                    : () => switchSource(context, candidates),
+                label: Text('Switch to ${selected.kind}'),
+              ),
+            OfferAction(
+              offer: selected,
+              manager: manager,
+              catalog: catalog,
+              alongside: canSwitch,
+            ),
             TextButton(
               onPressed: () => inspectOffer(
                 context,

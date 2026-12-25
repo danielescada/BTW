@@ -156,12 +156,14 @@ Future<void> pickImage(
 class OfferAction extends StatelessWidget {
   const OfferAction({
     super.key,
+    this.alongside = false,
     required this.offer,
     required this.manager,
     required this.catalog,
   });
   final Catalog catalog;
   final Offer offer;
+  final bool alongside;
   final Manager manager;
   @override
   Widget build(BuildContext context) {
@@ -241,7 +243,7 @@ class OfferAction extends StatelessWidget {
     return FilledButton.icon(
       onPressed: manager.busy ? null : onTap,
       icon: const Icon(Icons.add, size: 18),
-      label: const Text('Queue install'),
+      label: Text(alongside ? 'Install alongside' : 'Queue install'),
     );
   }
 }

@@ -103,7 +103,9 @@ class QueuePage extends StatelessWidget {
                           ),
                         ),
                         Text(
-                          '${job.verb}  ·  ${job.hint}',
+                          job.switching == null
+                              ? '${job.verb}  ·  ${job.hint}'
+                              : 'Switch · ${job.switching!.description}',
                           style: TextStyle(color: c.muted),
                         ),
                       ],
@@ -176,6 +178,11 @@ class QueuePage extends StatelessWidget {
         const Note(
           'Check the exact targets and package sources. Providers may find additional changes, prompt for authorization or ask you to resolve conflicts.',
         ),
+        for (final job in manager.pending.values)
+          if (job.switching != null)
+            Note(
+              '${job.switching!.description}\nOnly the installation is included in this switch.',
+            ),
         for (final (i, step) in plans.indexed) ...[
           const SizedBox(height: 12),
           Row(
@@ -334,6 +341,34 @@ class QueuePage extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 10),
+          if (!running && manager.previousCopies.isNotEmpty)
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                icon: const Icon(Icons.swap_horiz),
+                label: const Text('Review previous copies'),
+                onPressed: () async {
+                  final choices = <Job>[];
+                  for (final entry in manager.previousCopies.entries.toList()) {
+                    if (!context.mounted) return;
+                    final remove = await confirm(
+                      context,
+                      'New copy verified',
+                      '${entry.key.description}\n\nCheck the new installation and your files first. Queue a separate removal of ${entry.key.old.package} from ${entry.key.old.source}? You can also keep both.',
+                      'Queue removal',
+                      danger: true,
+                    );
+                    if (remove) choices.add(entry.value);
+                  }
+                  if (!context.mounted) return;
+                  manager.previousCopies.clear();
+                  for (final job in choices) {
+                    manager.toggle(job);
+                  }
+                  manager.changed();
+                },
+              ),
+            ),
           if (running)
             Wrap(
               crossAxisAlignment: WrapCrossAlignment.center,
