@@ -5,6 +5,7 @@ import 'package:xterm/xterm.dart'
 import 'actions.dart';
 import 'appearance.dart';
 import 'manager.dart';
+import 'maintenance.dart';
 
 class QueuePage extends StatelessWidget {
   const QueuePage({
@@ -475,8 +476,21 @@ class UpdatesPage extends StatelessWidget {
         const Note(
           'Arch upgrades run as a full system transaction. Check Arch news first, then upgrade AUR packages. Checks use a separate pacman database.',
         ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            icon: const Icon(Icons.article_outlined, size: 17),
+            onPressed: () => archNews(context, manager),
+            label: const Text('Read Arch news'),
+          ),
+        ),
+        if (!checking && manager.updates.values.any((v) => v.isNotEmpty))
+          Text(
+            updateSummary(catalog, manager.updates).join('   ·   '),
+            style: TextStyle(color: c.fern),
+          ),
         if (checking) const LinearProgressIndicator(),
-        for (final job in jobs) _UpdateLine(job, manager),
+        for (final job in jobs) _UpdateLine(job, manager, catalog),
         if (!checking && available.isNotEmpty)
           Align(
             alignment: Alignment.centerRight,
@@ -505,7 +519,8 @@ class UpdatesPage extends StatelessWidget {
 }
 
 class _UpdateLine extends StatelessWidget {
-  const _UpdateLine(this.job, this.manager);
+  const _UpdateLine(this.job, this.manager, this.catalog);
+  final Catalog catalog;
   final Job job;
   final Manager manager;
   @override
@@ -585,14 +600,27 @@ class _UpdateLine extends StatelessWidget {
                 height: (updates.length * 29.0).clamp(35, 240),
                 child: ListView.builder(
                   primary: false,
-                  itemExtent: 29,
+                  itemExtent: MediaQuery.textScalerOf(context).scale(16) + 18,
                   itemCount: updates.length,
                   itemBuilder: (_, i) => Tooltip(
                     message: updates[i],
-                    child: Text(
-                      updates[i],
-                      style: mono,
-                      overflow: TextOverflow.ellipsis,
+                    child: InkWell(
+                      onTap: () => updateDetails(
+                        context,
+                        manager,
+                        catalog,
+                        job,
+                        updates[i],
+                      ),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          updates[i],
+                          maxLines: 1,
+                          style: mono,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
                     ),
                   ),
                 ),

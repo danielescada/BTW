@@ -101,6 +101,8 @@ class Job {
             ? 'install'
             : 'remove'),
   });
+  factory Job.cleanup(String kind, String origin) =>
+      Job({'kind': kind, 'action': 'clean', 'origin': origin});
   factory Job.upgrade(String kind, [String origin = '']) =>
       Job({'kind': kind, 'action': 'upgrade', 'origin': origin});
   final Json data;
@@ -109,7 +111,13 @@ class Job {
   String get kind => data['kind'];
   String get origin => data['origin'] ?? '';
   String get channel => data['channel'] ?? '';
-  String get title => action == 'upgrade'
+  String get title => action == 'clean'
+      ? switch (kind) {
+          'Local' => 'All orphan packages',
+          'Flatpak' => 'Unused Flatpak refs · $origin',
+          _ => '$kind cache · Keep $origin versions',
+        }
+      : action == 'upgrade'
       ? switch (kind) {
           'Arch' => 'Full system upgrade',
           'AUR' => 'All AUR upgrades',
@@ -119,6 +127,7 @@ class Job {
         }
       : package;
   String get verb => switch (action) {
+    'clean' => 'Clean',
     'install' => 'Install',
     'upgrade' => 'Update',
     'remove' => 'Remove',
@@ -137,6 +146,8 @@ class Job {
       data['version'],
   ].join('  ·  ');
   String get id {
+    if (action == 'clean')
+      return kind == 'Flatpak' ? 'clean:$kind:$origin' : 'clean:$kind';
     if (action == 'upgrade') return 'update:$kind:$origin';
     if (['Arch', 'AUR', 'Local'].contains(kind)) return 'native:$package';
     if (kind == 'Flatpak') {
@@ -145,7 +156,8 @@ class Job {
     return '$kind:$package';
   }
 
-  bool get removal => action == 'remove' || action == 'trash';
+  bool get removal =>
+      action == 'clean' || action == 'remove' || action == 'trash';
   bool same(Job other) {
     if (id != other.id || action != other.action) return false;
     if (action == 'remove' && id.startsWith('native:')) {
@@ -250,6 +262,7 @@ class Manager extends ChangeNotifier {
   bool packagesShown = true, summariesShown = true;
   SortBy sort = SortBy.choices;
   List<String> order = List.of(providers);
+  final reviewedRecipes = <String, String>{};
   final links = <String, String>{};
   final saved = <String, String>{};
   List<Json> history = [];
@@ -294,6 +307,11 @@ class Manager extends ChangeNotifier {
           .whereType<String>()
           .where(providers.contains);
       order = {...prefs, ...providers}.toList();
+      if (c['reviewed'] case final Json items) {
+        for (final e in items.entries) {
+          if (e.value is String) reviewedRecipes[e.key] = e.value;
+        }
+      }
       if (c['links'] case final Json items) {
         for (final e in items.entries) {
           if (e.value is String) links[e.key] = e.value;
@@ -341,6 +359,7 @@ class Manager extends ChangeNotifier {
             'order': order,
             'saved': saved,
             'links': links,
+            'reviewed': reviewedRecipes,
             'packages': packagesShown,
             'summaries': summariesShown,
           });

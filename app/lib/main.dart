@@ -7,6 +7,7 @@ import 'appearance.dart';
 import 'catalog.dart';
 import 'details.dart';
 import 'manager.dart';
+import 'maintenance.dart';
 import 'preferences.dart';
 import 'queue.dart';
 
@@ -672,6 +673,14 @@ class _BrowserState extends State<Browser> {
       runSpacing: 4,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
+        if (packages)
+          TextButton.icon(
+            icon: const Icon(Icons.cleaning_services_outlined, size: 16),
+            label: const Text('Cleanup'),
+            onPressed: manager.busy
+                ? null
+                : () => showCleanup(context, manager, catalog!),
+          ),
         if (packages)
           Picker(
             values: InventoryView.values,

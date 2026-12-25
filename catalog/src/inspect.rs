@@ -217,7 +217,7 @@ fn aur_index() -> Result<Value, String> {
 
 // Clone a short bare history with hooks disabled. Read blobs directly; no
 // checkout, no shell evaluation, and no trust in filenames from the tree.
-fn recipes(name: &str) -> Result<Value, String> {
+fn recipes(name: &str, baseline: &str) -> Result<Value, String> {
     if !atom(name) {
         return Err("Invalid AUR target.".into());
     }
@@ -255,7 +255,11 @@ fn recipes(name: &str) -> Result<Value, String> {
                 "protocol.https.allow=always",
                 "clone",
                 "--bare",
-                "--depth=2",
+                if baseline.is_empty() {
+                    "--depth=2"
+                } else {
+                    "--depth=64"
+                },
                 "--quiet",
                 "--",
                 &format!("https://aur.archlinux.org/{base}.git"),
@@ -294,17 +298,21 @@ fn recipes(name: &str) -> Result<Value, String> {
             files.push(json!({"name":name,"body":body}));
         }
         files.sort_by_key(|v| v["name"] != "PKGBUILD");
+        let prior = !baseline.is_empty()
+            && baseline.len() == 40
+            && baseline.bytes().all(|b| b.is_ascii_hexdigit())
+            && git(&["merge-base", "--is-ancestor", baseline, "HEAD"]).is_ok();
         let diff = git(&[
             "diff",
             "--no-ext-diff",
             "--no-textconv",
-            "HEAD^",
+            if prior { baseline } else { "HEAD^" },
             "HEAD",
             "--",
         ])
         .unwrap_or_default();
         Ok(
-            json!({"base":base,"commit":commit,"files":files,"diff":diff.chars().take(240000).collect::<String>()}),
+            json!({"base":base,"commit":commit,"baseline":prior,"files":files,"diff":diff.chars().take(240000).collect::<String>()}),
         )
     })();
     let _ = fs::remove_dir_all(&dir);
@@ -386,7 +394,10 @@ pub fn request(op: &str, obj: Value) -> Result<Value, String> {
         }
         "package" => package(pkg, field("origin")),
         "aur-info" => aur_info(pkg),
-        "recipes" => recipes(pkg),
+        "recipes" => recipes(pkg, field("baseline")),
+        "dependency-paths" => crate::maintenance::paths(pkg),
+        "arch-changes" => crate::maintenance::changes(pkg),
+        "news" => crate::maintenance::news(),
         "aur-index" => aur_index(),
         "image-index" => crate::releases::refresh(),
         "snap-find" => search_snap(field("query").trim()),

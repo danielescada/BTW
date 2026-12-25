@@ -3,6 +3,7 @@ mod grouping;
 mod images;
 mod inspect;
 mod local;
+mod maintenance;
 mod metadata;
 mod releases;
 mod terminal;
@@ -200,6 +201,7 @@ fn snapshot() -> Catalog {
         "pacman",
         "paru",
         "checkupdates",
+        "paccache",
         "flatpak",
         "snap",
         "pkexec",

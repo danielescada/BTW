@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'appearance.dart';
 import 'catalog.dart';
 import 'manager.dart';
+import 'maintenance.dart';
 import 'permissions.dart';
 
 IconData symbol(String kind) => switch (kind) {
@@ -433,7 +434,19 @@ class _PackageSheetState extends State<PackageSheet> {
           child: SelectableText(desc),
         ),
       field('Version', data[aur ? 'Version' : 'version'] ?? 'Unavailable'),
-      if (data['reason'] != null) field('Reason', data['reason']),
+      if (data['reason'] != null) ...[
+        field('Reason', data['reason']),
+        TextButton.icon(
+          icon: const Icon(Icons.account_tree_outlined, size: 17),
+          onPressed: () => showPaths(
+            context,
+            widget.manager,
+            widget.catalog,
+            widget.offer.package,
+          ),
+          label: const Text('Why is this installed?'),
+        ),
+      ],
       if (who != null) field(aur ? 'Maintainer' : 'Packager', who),
       if (url != null) field('Project', url),
       if (licenses is List && licenses.isNotEmpty)
@@ -601,7 +614,11 @@ Future<void> showRecipes(
   Manager manager,
   String package,
 ) async {
-  final files = manager.backend.read('recipes', {'package': package});
+  final baseline = manager.reviewedRecipes[package];
+  final files = manager.backend.read('recipes', {
+    'package': package,
+    'baseline': baseline,
+  });
   int index = 0;
   await showDialog<void>(
     context: context,
@@ -630,7 +647,12 @@ Future<void> showRecipes(
               final entries = [
                 ...(data['files'] as List).cast<Json>(),
                 if (data['diff'] != '')
-                  {'name': 'Latest commit diff', 'body': data['diff']},
+                  {
+                    'name': data['baseline'] == true
+                        ? 'Since last review'
+                        : 'Latest commit diff',
+                    'body': data['diff'],
+                  },
               ];
               if (entries.isEmpty) return const Text('No files to display.');
               return Column(
@@ -671,8 +693,25 @@ Future<void> showRecipes(
                     ),
                   ),
                   const SizedBox(height: 8),
+                  Text(
+                    data['commit'] == baseline
+                        ? 'This revision was already reviewed.'
+                        : data['baseline'] == true
+                        ? 'Diff since your last marked review.'
+                        : baseline == null
+                        ? 'Diff against the previous commit.'
+                        : 'Previous review unavailable. Showing only the latest commit diff.',
+                  ),
+                  TextButton(
+                    onPressed: () {
+                      manager.reviewedRecipes[package] = data['commit'];
+                      manager.save();
+                      Navigator.pop(ctx);
+                    },
+                    child: const Text('Mark revision as reviewed'),
+                  ),
                   const Text(
-                    'Preview of the latest revision. The diff compares the two latest commits. Paru may fetch newer changes during installation.',
+                    'Previews may be truncated. Verify the final files in Paru.',
                   ),
                 ],
               );

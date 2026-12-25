@@ -27,6 +27,7 @@ pub enum Action {
     Install,
     Remove,
     Upgrade,
+    Clean,
     Import,
     Replace,
     Trash,
@@ -112,7 +113,7 @@ fn flat_origin(job: &Job) -> Result<(&str, &str), String> {
 fn inventory_available(j: &Job, cat: &Catalog) -> Result<(), String> {
     let key = match j.kind {
         Kind::Arch | Kind::Aur | Kind::Local => "pacman",
-        Kind::Flatpak if j.action == Action::Upgrade => j.origin.as_str(),
+        Kind::Flatpak if matches!(j.action, Action::Upgrade | Action::Clean) => j.origin.as_str(),
         Kind::Flatpak => flat_origin(j)?.1,
         Kind::Snap => "snap",
         Kind::AppImage => return Ok(()),
@@ -127,6 +128,9 @@ fn inventory_available(j: &Job, cat: &Catalog) -> Result<(), String> {
 fn validate(j: &Job, cat: &Catalog) -> Result<(), String> {
     use Action::*;
     inventory_available(j, cat)?;
+    if j.action == Clean {
+        return Ok(());
+    }
     if j.kind == Kind::AppImage {
         images::verify(j, &data_dir())?;
         return Ok(());
@@ -251,6 +255,9 @@ fn validate(j: &Job, cat: &Catalog) -> Result<(), String> {
 fn group(j: &Job) -> (u8, String) {
     use Action::*;
     use Kind::*;
+    if j.action == Clean {
+        return (11, format!("{:?} {}", j.kind, j.origin));
+    }
     let order = match (j.kind, j.action) {
         (Arch, Upgrade) => 0,
         (Aur, Upgrade) => 1,
@@ -284,6 +291,13 @@ fn command(jobs: Vec<Job>, cat: &Catalog) -> Result<Step, String> {
     let first = jobs[0].clone();
     let mut s = Step::fresh(jobs);
     match (first.kind, first.action) {
+        (_, Clean) => {
+            let clean = crate::maintenance::preview(&first)?;
+            s.provider(clean.program, &[]);
+            s.args = clean.args;
+            s.changes = clean.changes;
+            s.notice = clean.notice.into();
+        }
         (Arch, Install) | (Arch | Local | Aur, Remove) | (Arch, Upgrade) => {
             let action = first.action;
             s.provider("pkexec", &["--disable-internal-agent", "/usr/bin/pacman"]);
@@ -402,7 +416,7 @@ fn check_provider(step: &Step) -> Result<(), String> {
 fn preview(s: &mut Step) -> Result<(), String> {
     check_provider(s)?;
     let j = &s.jobs[0];
-    if j.action == Action::Upgrade {
+    if matches!(j.action, Action::Upgrade | Action::Clean) {
         return Ok(());
     }
     if s.program.ends_with("/pkexec") {
@@ -504,7 +518,17 @@ fn unique(jobs: &[Job]) -> Result<(), String> {
     }
     let mut seen = HashSet::new();
     for j in jobs {
-        let key = if j.action == Action::Upgrade {
+        let key = if j.action == Action::Clean {
+            format!(
+                "cleanup:{:?}:{}",
+                j.kind,
+                if j.kind == Kind::Flatpak {
+                    &j.origin
+                } else {
+                    ""
+                }
+            )
+        } else if j.action == Action::Upgrade {
             format!("update:{:?}:{}", j.kind, j.origin)
         } else {
             match j.kind {
@@ -595,7 +619,7 @@ pub fn execute(request: Approved, input: impl BufRead + Send + 'static) -> Resul
     provider.args(&step.args);
     let exit =
         terminal::run(provider, request.size, input, io::stdout()).map_err(|e| e.to_string())?;
-    if exit == 0 && first.action != Action::Upgrade {
+    if exit == 0 && !matches!(first.action, Action::Upgrade | Action::Clean) {
         let refreshed = crate::snapshot();
         for j in &step.jobs {
             inventory_available(j, &refreshed)?;
