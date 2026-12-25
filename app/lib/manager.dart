@@ -246,10 +246,19 @@ class Job {
   }
 }
 
+String shellArgument(String s) => RegExp(r'^[a-zA-Z0-9_./@=:+-]+$').hasMatch(s)
+    ? s
+    : "'${s.replaceAll("'", "'\\''")}'";
+
 class Plan {
   Plan(Json json)
     : jobs = (json['jobs'] as List).cast<Json>().map(Job.new).toList(),
-      command = [json['program'], ...json['args']].join(' ').trim(),
+      command = json['program'] == ''
+          ? ''
+          : [
+              json['program'],
+              ...json['args'],
+            ].cast<String>().map(shellArgument).join(' '),
       changes = (json['changes'] as List).cast<String>(),
       notice = json['notice'],
       bytes = json['bytes'],
@@ -335,6 +344,8 @@ class Manager extends ChangeNotifier {
   final Storage? storage;
   static const providers = ['Arch', 'Flatpak', 'AUR', 'AppImage', 'Snap'];
   Look look = Look.system;
+  String language = 'system';
+  final following = <String>{};
   bool packagesShown = true, summariesShown = true;
   SortBy sort = SortBy.choices;
   List<String> order = List.of(providers);
@@ -389,6 +400,9 @@ class Manager extends ChangeNotifier {
   void load() {
     try {
       final c = storage!.read(storage!.config);
+      if (['en', 'pt'].contains(c['language'])) language = c['language'];
+      if (c['following'] case final List ids)
+        following.addAll(ids.whereType<String>());
       look =
           Look.values.where((v) => v.name == c['look']).firstOrNull ??
           Look.system;
@@ -461,6 +475,8 @@ class Manager extends ChangeNotifier {
         } else {
           files.write(files.config, {
             'look': look.name,
+            'language': language,
+            'following': following.toList(),
             'sort': sort.name,
             'order': order,
             'saved': saved,

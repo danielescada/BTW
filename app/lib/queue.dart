@@ -1,4 +1,5 @@
 import 'catalog.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:xterm/xterm.dart'
     show TerminalStyle, TerminalThemes, TerminalView;
@@ -27,9 +28,15 @@ class QueuePage extends StatelessWidget {
     final count = manager.steps.length;
     final changes = manager.pending.length;
     final text = [
-      'Start $changes queued ${changes == 1 ? "change" : "changes"} in $count ${count == 1 ? "step" : "steps"}?',
-      if (destructive) 'This queue includes removals or replacements.',
-      'Some changes can take effect immediately. Answer provider prompts in the terminal. If a step fails, earlier changes stay in place.',
+      if (context.pt)
+        'Aplicar $changes ${changes == 1 ? 'alteração' : 'alterações'} em $count ${count == 1 ? 'etapa' : 'etapas'}?'
+      else
+        'Start $changes queued ${changes == 1 ? "change" : "changes"} in $count ${count == 1 ? "step" : "steps"}?',
+      if (destructive)
+        context.t('This queue includes removals or replacements.'),
+      context.t(
+        'Some changes can take effect immediately. Answer provider prompts in the terminal. If a step fails, earlier changes stay in place.',
+      ),
     ].join('\n\n');
     if (!await confirm(
       context,
@@ -53,8 +60,12 @@ class QueuePage extends StatelessWidget {
         if (manager.restored)
           Note(
             manager.interrupted
-                ? 'A previous operation was interrupted. Check what is installed and review the remaining queue again.'
-                : 'Restored your queue. Review it against the current catalog before applying.',
+                ? context.t(
+                    'A previous operation was interrupted. Check what is installed and review the remaining queue again.',
+                  )
+                : context.t(
+                    'Restored your queue. Review it against the current catalog before applying.',
+                  ),
             danger: manager.interrupted,
           ),
         if (manager.historyError != null)
@@ -64,22 +75,24 @@ class QueuePage extends StatelessWidget {
           const SizedBox(height: 54),
           Center(child: Icon(Icons.layers_outlined, size: 46, color: c.muted)),
           const SizedBox(height: 16),
-          const Center(child: Text('Your queue is empty.', style: title)),
+          Center(child: Text(context.t('Your queue is empty.'), style: title)),
           const SizedBox(height: 12),
-          const Text(
-            'Open an app or package to choose what to install or remove.',
+          Text(
+            context.t(
+              'Open an app or package to choose what to install or remove.',
+            ),
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 18),
           Center(
             child: FilledButton(
               onPressed: browse,
-              child: const Text('Browse apps'),
+              child: Text(context.t('Browse apps')),
             ),
           ),
         ] else ...[
           Text(
-            'Nothing changes until you review and apply this queue.',
+            context.t('Nothing changes until you review and apply this queue.'),
             style: TextStyle(color: c.muted),
           ),
           const SizedBox(height: 14),
@@ -105,7 +118,7 @@ class QueuePage extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          job.title,
+                          context.t(job.title),
                           style: const TextStyle(
                             fontSize: 17,
                             fontWeight: FontWeight.w600,
@@ -113,7 +126,9 @@ class QueuePage extends StatelessWidget {
                         ),
                         Text(
                           job.switching == null
-                              ? '${job.verb}  ·  ${job.hint}'
+                              ? '${context.t(job.verb)}  ·  ${context.originLabel(job.hint)}'
+                              : context.pt
+                              ? 'Trocar · ${context.originLabel(job.switching!.description)}'
                               : 'Switch · ${job.switching!.description}',
                           style: TextStyle(color: c.muted),
                         ),
@@ -121,7 +136,7 @@ class QueuePage extends StatelessWidget {
                     ),
                   ),
                   IconButton(
-                    tooltip: 'Remove from queue',
+                    tooltip: context.t('Remove from queue'),
                     onPressed: editing ? () => manager.toggle(job) : null,
                     icon: const Icon(Icons.close, size: 18),
                   ),
@@ -134,8 +149,10 @@ class QueuePage extends StatelessWidget {
             const SizedBox(height: 22),
             const LinearProgressIndicator(),
             const SizedBox(height: 12),
-            const Text(
-              'Checking the selected packages and resolving dependencies…',
+            Text(
+              context.t(
+                'Checking the selected packages and resolving dependencies…',
+              ),
             ),
           ] else ...[
             const SizedBox(height: 22),
@@ -148,12 +165,12 @@ class QueuePage extends StatelessWidget {
                   onPressed: () {
                     manager.clearQueue();
                   },
-                  child: const Text('Clear queue'),
+                  child: Text(context.t('Clear queue')),
                 ),
                 FilledButton.icon(
                   onPressed: manager.checking.isEmpty ? manager.review : null,
                   icon: const Icon(Icons.arrow_forward, size: 18),
-                  label: const Text('Review changes'),
+                  label: Text(context.t('Review changes')),
                 ),
               ],
             ),
@@ -167,7 +184,7 @@ class QueuePage extends StatelessWidget {
       trailing: TextButton.icon(
         onPressed: back,
         icon: const Icon(Icons.arrow_back, size: 18),
-        label: const Text('Back'),
+        label: Text(context.t('Back')),
       ),
     );
   }
@@ -180,7 +197,9 @@ class QueuePage extends StatelessWidget {
       'Review changes',
       [
         Text(
-          '${manager.pending.length} requested  ·  ${plans.length} ${plans.length == 1 ? "step" : "steps"}${download > 0 ? "  ·  Arch packages ${bytes(download)}" : ""}',
+          context.pt
+              ? '${manager.pending.length} na fila · ${plans.length} ${plans.length == 1 ? 'etapa' : 'etapas'}${download > 0 ? '  ·  Pacotes Arch ${bytes(download)}' : ''}'
+              : '${manager.pending.length} requested  ·  ${plans.length} ${plans.length == 1 ? "step" : "steps"}${download > 0 ? "  ·  Arch packages ${bytes(download)}" : ""}',
           style: TextStyle(color: c.muted, fontSize: 16),
         ),
         const Note(
@@ -189,7 +208,9 @@ class QueuePage extends StatelessWidget {
         for (final job in manager.pending.values)
           if (job.switching != null)
             Note(
-              '${job.switching!.description}\nOnly the installation is included in this switch.',
+              context.pt
+                  ? '${context.originLabel(job.switching!.description)}\nEsta etapa inclui apenas a instalação.'
+                  : '${job.switching!.description}\nOnly the installation is included in this switch.',
             ),
         for (final (i, step) in plans.indexed) ...[
           const SizedBox(height: 12),
@@ -201,7 +222,9 @@ class QueuePage extends StatelessWidget {
               ),
               Expanded(
                 child: Text(
-                  step.label,
+                  context.pt
+                      ? '${context.t(step.jobs.first.verb)} · ${step.jobs.length == 1 ? context.t(step.jobs.first.title) : '${step.jobs.length} pacotes'}'
+                      : step.label,
                   style: const TextStyle(
                     fontSize: 19,
                     fontWeight: FontWeight.w700,
@@ -221,13 +244,29 @@ class QueuePage extends StatelessWidget {
                 color: c.mist,
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: SelectableText(
-                step.command,
-                style: mono.copyWith(fontSize: 13),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: SelectableText(
+                      step.command,
+                      style: mono.copyWith(fontSize: 13),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: context.t('Copy command'),
+                    onPressed: () async {
+                      await Clipboard.setData(
+                        ClipboardData(text: step.command),
+                      );
+                      if (context.mounted) message(context, 'Command copied.');
+                    },
+                    icon: const Icon(Icons.copy, size: 17),
+                  ),
+                ],
               ),
             ),
           SelectableText(
-            step.notice,
+            step.notice.split('\n').map(context.t).join('\n'),
             style: TextStyle(color: c.muted, fontSize: 15),
           ),
           for (final warning in step.changes.where(
@@ -240,7 +279,9 @@ class QueuePage extends StatelessWidget {
               tilePadding: EdgeInsets.zero,
               shape: const Border(),
               title: Text(
-                'Provider preview · ${step.changes.length}',
+                context.pt
+                    ? 'Prévia · ${step.changes.length}'
+                    : 'Provider preview · ${step.changes.length}',
                 style: const TextStyle(fontWeight: FontWeight.w600),
               ),
               children: [
@@ -257,7 +298,7 @@ class QueuePage extends StatelessWidget {
               manager.updates[step.jobs.first.id]?.isNotEmpty == true)
             ExpansionTile(
               tilePadding: EdgeInsets.zero,
-              title: const Text('Last update check'),
+              title: Text(context.t('Last update check')),
               children: [
                 Align(
                   alignment: Alignment.centerLeft,
@@ -277,12 +318,12 @@ class QueuePage extends StatelessWidget {
           children: [
             TextButton(
               onPressed: manager.resetReview,
-              child: const Text('Edit queue'),
+              child: Text(context.t('Edit queue')),
             ),
             FilledButton.icon(
               onPressed: () => apply(context),
               icon: const Icon(Icons.play_arrow, size: 19),
-              label: const Text('Apply…'),
+              label: Text(context.t('Apply…')),
             ),
           ],
         ),
@@ -290,7 +331,7 @@ class QueuePage extends StatelessWidget {
       trailing: TextButton.icon(
         onPressed: manager.resetReview,
         icon: const Icon(Icons.arrow_back, size: 18),
-        label: const Text('Back to queue'),
+        label: Text(context.t('Back to queue')),
       ),
     );
   }
@@ -309,8 +350,8 @@ class QueuePage extends StatelessWidget {
             running
                 ? 'Step ${manager.index + 1} of ${manager.steps.length}  ·  ${current.label}'
                 : manager.problem == null
-                ? 'Queue completed'
-                : 'Queue stopped',
+                ? context.t('Queue completed')
+                : context.t('Queue stopped'),
             style: title.copyWith(fontSize: 22),
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
@@ -326,8 +367,12 @@ class QueuePage extends StatelessWidget {
           else
             Text(
               running
-                  ? 'Answer questions below. Never paste secrets into a build script.'
-                  : 'Review the output for warnings and any manual steps.',
+                  ? context.t(
+                      'Answer questions below. Never paste secrets into a build script.',
+                    )
+                  : context.t(
+                      'Review the output for warnings and any manual steps.',
+                    ),
               style: TextStyle(color: c.muted),
             ),
           const SizedBox(height: 12),
@@ -354,7 +399,7 @@ class QueuePage extends StatelessWidget {
               alignment: Alignment.centerRight,
               child: TextButton.icon(
                 icon: const Icon(Icons.swap_horiz),
-                label: const Text('Review previous copies'),
+                label: Text(context.t('Review previous copies')),
                 onPressed: () async {
                   final choices = <Job>[];
                   for (final entry in manager.previousCopies.entries.toList()) {
@@ -362,7 +407,9 @@ class QueuePage extends StatelessWidget {
                     final remove = await confirm(
                       context,
                       'New copy verified',
-                      '${entry.key.description}\n\nCheck the new installation and your files first. Queue a separate removal of ${entry.key.old.package} from ${entry.key.old.source}? You can also keep both.',
+                      context.pt
+                          ? '${context.originLabel(entry.key.description)}\n\nConfira a nova instalação e seus dados. Agendar a remoção de ${entry.key.old.package} (${entry.key.old.source})? Você também pode manter as duas cópias.'
+                          : '${entry.key.description}\n\nCheck the new installation and your files first. Queue a separate removal of ${entry.key.old.package} from ${entry.key.old.source}? You can also keep both.',
                       'Queue removal',
                       danger: true,
                     );
@@ -386,8 +433,10 @@ class QueuePage extends StatelessWidget {
               children: [
                 Text(
                   manager.stopAfterCurrent
-                      ? 'Stopping after this step'
-                      : 'Keep this window open while packages are changing.',
+                      ? context.t('Stopping after this step')
+                      : context.t(
+                          'Keep this window open while packages are changing.',
+                        ),
                 ),
                 if (remaining > 0)
                   OutlinedButton(
@@ -397,7 +446,7 @@ class QueuePage extends StatelessWidget {
                             manager.stopAfterCurrent = true;
                             manager.changed();
                           },
-                    child: const Text('Stop after this step'),
+                    child: Text(context.t('Stop after this step')),
                   ),
               ],
             )
@@ -410,7 +459,9 @@ class QueuePage extends StatelessWidget {
                   if (manager.pending.isEmpty) back();
                 },
                 child: Text(
-                  manager.pending.isEmpty ? 'Done' : 'Return to queue',
+                  manager.pending.isEmpty
+                      ? context.t('Done')
+                      : context.t('Return to queue'),
                 ),
               ),
             ),
@@ -444,7 +495,9 @@ class ActivityPage extends StatelessWidget {
         if (manager.historyError != null)
           Note(manager.historyError!, danger: true),
         if (manager.history.isEmpty)
-          const Text('Completed and interrupted changes will appear here.'),
+          Text(
+            context.t('Completed and interrupted changes will appear here.'),
+          ),
         for (final row in manager.history)
           ExpansionTile(
             leading: Icon(
@@ -488,7 +541,7 @@ class ActivityPage extends StatelessWidget {
                   manager.save(activity: true);
                 }
               },
-              child: const Text('Clear history'),
+              child: Text(context.t('Clear history')),
             ),
     );
   }
@@ -512,7 +565,9 @@ class UpdatesPage extends StatelessWidget {
       [
         Text(
           manager.checkedAt == null
-              ? 'Check configured sources when you’re ready.'
+              ? context.t('Check configured sources when you’re ready.')
+              : context.pt
+              ? 'Última verificação ${stamp(manager.checkedAt!)}'
               : 'Last checked ${stamp(manager.checkedAt!)}',
           style: TextStyle(color: c.muted),
         ),
@@ -524,12 +579,12 @@ class UpdatesPage extends StatelessWidget {
           child: TextButton.icon(
             icon: const Icon(Icons.article_outlined, size: 17),
             onPressed: () => archNews(context, manager),
-            label: const Text('Read Arch news'),
+            label: Text(context.t('Read Arch news')),
           ),
         ),
         if (!checking && manager.updates.values.any((v) => v.isNotEmpty))
           Text(
-            updateSummary(catalog, manager.updates).join('   ·   '),
+            updateSummary(catalog, manager.updates, context.t).join('   ·   '),
             style: TextStyle(color: c.fern),
           ),
         if (checking) const LinearProgressIndicator(),
@@ -544,7 +599,7 @@ class UpdatesPage extends StatelessWidget {
                   manager.toggle(job);
                 }
               },
-              label: const Text('Queue available updates'),
+              label: Text(context.t('Queue available updates')),
             ),
           ),
         const Section('AppImages'),
@@ -555,7 +610,9 @@ class UpdatesPage extends StatelessWidget {
             ? null
             : () => manager.check(catalog),
         icon: const Icon(Icons.refresh, size: 19),
-        label: Text(checking ? 'Checking…' : 'Check for updates'),
+        label: Text(
+          checking ? context.t('Checking…') : context.t('Check for updates'),
+        ),
       ),
     );
   }
@@ -575,13 +632,15 @@ class _UpdateLine extends StatelessWidget {
     final checking = manager.checking.contains(id);
     final staged = manager.has(job);
     final note = checking
-        ? 'Checking…'
+        ? context.t('Checking…')
         : problem != null
-        ? 'Check failed'
+        ? context.t('Check failed')
         : updates == null
-        ? 'Not checked'
+        ? context.t('Not checked')
         : updates.isEmpty
-        ? 'Up to date'
+        ? context.t('Up to date')
+        : context.pt
+        ? 'Disponíveis · ${updates.length}'
         : '${updates.length} available';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -604,14 +663,14 @@ class _UpdateLine extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          job.title,
+                          context.t(job.title),
                           style: const TextStyle(
                             fontWeight: FontWeight.w600,
                             fontSize: 17,
                           ),
                         ),
                         Text(
-                          note,
+                          context.t(note),
                           style: TextStyle(
                             color: problem == null
                                 ? c.muted
@@ -627,7 +686,9 @@ class _UpdateLine extends StatelessWidget {
                 onPressed: checking || manager.busy
                     ? null
                     : () => stageJob(context, manager, job),
-                child: Text(staged ? 'Undo update' : 'Queue update'),
+                child: Text(
+                  staged ? context.t('Undo update') : context.t('Queue update'),
+                ),
               ),
             ],
           ),
@@ -635,7 +696,7 @@ class _UpdateLine extends StatelessWidget {
         if (problem != null) Note(problem, danger: true),
         if (updates != null && updates.isNotEmpty)
           ExpansionTile(
-            title: const Text('View packages'),
+            title: Text(context.t('View packages')),
             tilePadding: EdgeInsets.zero,
             shape: const Border(),
             children: [
@@ -720,7 +781,9 @@ class _ImageUpdatesState extends State<_ImageUpdates> {
         OutlinedButton.icon(
           onPressed: busy ? null : check,
           icon: const Icon(Icons.refresh, size: 18),
-          label: Text(busy ? 'Checking…' : 'Check AppImages'),
+          label: Text(
+            busy ? context.t('Checking…') : context.t('Check AppImages'),
+          ),
         ),
         if (message != null) Note(message!),
         for (final o in images)
@@ -741,8 +804,8 @@ class _ImageUpdatesState extends State<_ImageUpdates> {
                     ),
                     child: Text(
                       widget.manager.has(Job.forOffer(o, 'replace'))
-                          ? 'Undo update'
-                          : 'Queue update',
+                          ? context.t('Undo update')
+                          : context.t('Queue update'),
                     ),
                   )
                 : null,

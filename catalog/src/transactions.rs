@@ -125,6 +125,39 @@ fn inventory_available(j: &Job, cat: &Catalog) -> Result<(), String> {
     }
     Ok(())
 }
+// Only accept a local, regular Arch archive. Read metadata without installing it.
+pub fn archive(file: &str) -> Result<serde_json::Value, String> {
+    let path = Path::new(file);
+    if !path.is_absolute()
+        || !file.ends_with(".pkg.tar.zst")
+        || file.chars().any(char::is_control)
+        || !path.symlink_metadata().is_ok_and(|m| m.is_file())
+    {
+        return Err("Choose a regular .pkg.tar.zst file.".into());
+    }
+    let identity = crate::timed_query(30, "/usr/bin/pacman", &["-Qp", "--", file], &[0])?;
+    let parts = identity.split_whitespace().collect::<Vec<_>>();
+    let [name, version] = parts.as_slice() else {
+        return Err("Cannot identify the package.".into());
+    };
+    if !atom(name) {
+        return Err("Invalid package name.".into());
+    }
+    let mut source = fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
+        .open(path)
+        .map_err(|e| e.to_string())?;
+    if !source.metadata().is_ok_and(|m| m.is_file()) {
+        return Err("Not a file.".into());
+    }
+    let mut hasher = Sha256::new();
+    io::copy(&mut source, &mut hasher).map_err(|e| e.to_string())?;
+    Ok(
+        serde_json::json!({"package":name,"version":version,"digest":format!("{:x}",hasher.finalize())}),
+    )
+}
+
 fn validate(j: &Job, cat: &Catalog) -> Result<(), String> {
     use Action::*;
     inventory_available(j, cat)?;
@@ -133,6 +166,26 @@ fn validate(j: &Job, cat: &Catalog) -> Result<(), String> {
     }
     if j.kind == Kind::AppImage {
         images::verify(j, &data_dir())?;
+        return Ok(());
+    }
+    if j.kind == Kind::Local && j.action == Install {
+        let meta = archive(&j.path)?;
+        if j.origin != "Local archive"
+            || meta["package"] != j.package
+            || meta["version"] != j.version
+            || meta["digest"] != j.digest
+            || !j.installed.is_empty()
+            || !j.channel.is_empty()
+        {
+            return Err("The archive changed. Select and review it again.".into());
+        }
+        if cat
+            .packages
+            .iter()
+            .any(|p| p.name == j.package && !p.installed.is_empty())
+        {
+            return Err("This package is already installed. Use Updates.".into());
+        }
         return Ok(());
     }
     if !j.path.is_empty() || !j.digest.is_empty() {
@@ -255,6 +308,9 @@ fn validate(j: &Job, cat: &Catalog) -> Result<(), String> {
 fn group(j: &Job) -> (u8, String) {
     use Action::*;
     use Kind::*;
+    if j.kind == Local && j.action == Install {
+        return (5, j.package.clone());
+    }
     if j.action == Clean {
         return (11, format!("{:?} {}", j.kind, j.origin));
     }
@@ -297,6 +353,23 @@ fn command(jobs: Vec<Job>, cat: &Catalog) -> Result<Step, String> {
             s.args = clean.args;
             s.changes = clean.changes;
             s.notice = clean.notice.into();
+        }
+        (Local, Install) => {
+            s.provider(
+                "pkexec",
+                &[
+                    "--disable-internal-agent",
+                    "/usr/bin/pacman",
+                    "-U",
+                    "--needed",
+                    "--",
+                    &first.path,
+                ],
+            );
+            s.notice = format!(
+                "Local archive. Only install packages from a trusted publisher. Installation scripts can run as root.\nSHA-256  {}",
+                first.digest
+            );
         }
         (Arch, Install) | (Arch | Local | Aur, Remove) | (Arch, Upgrade) => {
             let action = first.action;
@@ -422,7 +495,13 @@ fn preview(s: &mut Step) -> Result<(), String> {
     if s.program.ends_with("/pkexec") {
         let remove = j.action == Action::Remove;
         let mut args = vec![
-            if remove { "-Rp" } else { "-Sp" },
+            if remove {
+                "-Rp"
+            } else if j.kind == Kind::Local {
+                "-Up"
+            } else {
+                "-Sp"
+            },
             "--print-format",
             "%r|%n|%v|%s",
         ];

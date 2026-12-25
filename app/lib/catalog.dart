@@ -82,6 +82,7 @@ class Offer {
 enum CatalogView {
   all('All apps'),
   saved('Saved choices'),
+  following('Following'),
   multiple('Multiple sources'),
   installed('Installed'),
   copies('Multiple installs'),
@@ -233,22 +234,28 @@ class Application {
     required this.name,
     required this.offers,
     this.summary = '',
+    this.summaryPt = '',
     this.icon = '',
     this.homepage = '',
     this.categories = const [],
+    this.screenshots = const [],
   });
   factory Application.read(Json data) => Application(
     id: data['id'],
     name: data['name'],
     summary: data['summary'] ?? '',
+    summaryPt: data['summary_pt'] ?? '',
     icon: data['icon'] ?? '',
     homepage: data['homepage'] ?? '',
+    screenshots: (data['screenshots'] as List? ?? []).cast<String>(),
     categories: (data['categories'] as List? ?? []).cast<String>(),
     offers: (data['offers'] as List).cast<Json>().map(Offer.read).toList(),
   );
-  final String id, name, summary, icon, homepage;
+  final String id, name, summary, summaryPt, icon, homepage;
+  String description(bool pt) =>
+      pt && summaryPt.isNotEmpty ? summaryPt : summary;
   final List<Offer> offers;
-  final List<String> categories;
+  final List<String> categories, screenshots;
   final metadata = <Offer, Package>{};
   bool category(String word) => categories.contains(
     const {
@@ -262,7 +269,8 @@ class Application {
         word,
   );
   late final String lower = name.toLowerCase();
-  late final String descriptionIndex = '$name $id $summary'.toLowerCase();
+  late final String descriptionIndex = '$name $id $summary $summaryPt'
+      .toLowerCase();
   late final Map<Offer, String> offerIndex = {
     for (final o in offers)
       o: '${o.package} ${o.origin} ${o.channel} ${o.build}'.toLowerCase(),
@@ -271,6 +279,7 @@ class Application {
     name,
     id,
     summary,
+    summaryPt,
     for (final o in offers) o.package,
   ].join(' ').toLowerCase();
   late final int count = offers.where((o) => !o.possible).length;
@@ -345,13 +354,14 @@ class Package {
     this.size = 0,
     this.download = 0,
     this.provides = const [],
+    this.desktop = const [],
     this.aurMatch = false,
     this.ref,
   });
   final String name, source, version, installed, description;
   final bool explicit, aurMatch;
   final int size, download;
-  final List<String> provides;
+  final List<String> provides, desktop;
   final Offer? ref;
   late final lower = name.toLowerCase();
   bool matches(Offer o) {
@@ -440,6 +450,7 @@ class Catalog {
         description: p['description'],
         size: p['size'] ?? 0,
         download: p['download'] ?? 0,
+        desktop: (p['desktop'] as List? ?? const []).cast<String>(),
         provides: (p['provides'] as List? ?? const []).cast<String>(),
         explicit: p['explicit'] ?? false,
         aurMatch: p['repo'] == 'Local' && aurMatches.contains(p['name']),
@@ -490,10 +501,15 @@ class Catalog {
       for (final o in a.offers) {
         final key = links.isEmpty ? '' : linkKey(o);
         final to = links[key];
+        // A catalog refresh can give the destination its own matching
+        // offer. Keep the original visible so the link stays reversible.
         final id = to == ''
             ? 'separate:$key'
-            : base.containsKey(to)
-            ? to!
+            : to != null &&
+                  base.containsKey(to) &&
+                  !base[to]!.offers.any((item) => item.key == o.key) &&
+                  !(groups[to]?.any((item) => item.key == o.key) ?? false)
+            ? to
             : a.id;
         final group = groups.putIfAbsent(id, () => []);
         if (!group.any((item) => item.key == o.key)) group.add(o);
@@ -508,7 +524,9 @@ class Catalog {
         name: b?.name ?? e.value.first.package,
         icon: b?.icon ?? '',
         summary: b?.summary ?? '',
+        summaryPt: b?.summaryPt ?? '',
         homepage: b?.homepage ?? '',
+        screenshots: b?.screenshots ?? [],
         categories: b?.categories ?? [],
         offers: e.value,
       );
@@ -552,6 +570,7 @@ class Catalog {
     String query, {
     SortBy sort = SortBy.choices,
     Map<String, String> saved = const {},
+    Set<String> following = const {},
   }) {
     final phrase = SearchPhrase.structured(query) ? SearchPhrase(query) : null;
     final rankQuery = phrase?.words.join(' ') ?? query;
@@ -559,6 +578,7 @@ class Catalog {
         .where(
           (a) => switch (view) {
             CatalogView.all => true,
+            CatalogView.following => following.contains(a.id),
             CatalogView.saved => saved.containsKey(a.id),
             CatalogView.multiple => a.sources > 1,
             CatalogView.installed => a.installed,
@@ -666,6 +686,8 @@ class Catalog {
         offers: [...?matched?.offers, offer],
         icon: matched?.icon ?? '',
         summary: matched?.summary ?? row['summary'],
+        summaryPt: matched?.summaryPt ?? '',
+        screenshots: matched?.screenshots ?? [],
         homepage: matched?.homepage ?? '',
       );
       final i = results.indexWhere((a) => a.id == id);

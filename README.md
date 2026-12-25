@@ -17,20 +17,21 @@ O BTW reúne os repositórios do Arch, o AUR via Paru, Flatpak, AppImage e Snap.
 
 ### Primeiros passos
 
-1. Em **Apps**, pesquise `firefox` ou refine a busca com `firefox flatpak`. Use **Packages** para localizar um pacote pelo nome exato.
-2. Clique no ícone para ver as opções. **Why grouped?** explica o agrupamento. O marcador salva sua escolha.
-3. Clique em **Queue install**. Abra **Queue → Review changes** para conferir os pacotes e comandos. Para prosseguir, clique em **Apply…** e confirme.
-4. Em **Settings**, ajuste a ordem das fontes e escolha **System**, **Light**, **Dark** ou **OLED**.
+1. Em **Aplicativos**, pesquise `firefox` ou refine a busca com `firefox flatpak`. Use **Pacotes** para localizar um pacote pelo nome exato.
+2. Clique no ícone para ver as opções. Em **Por que agrupar?**, confira ou corrija a associação entre pacotes. Use o marcador para salvar sua escolha.
+3. Clique em **Agendar instalação**. Abra **Fila → Revisar alterações** para conferir pacotes e comandos. Para prosseguir, clique em **Aplicar…** e confirme.
+4. Em **Configurações**, ajuste o idioma, a ordem das fontes e o tema. Escolha entre **Sistema**, **Claro**, **Escuro** e **OLED**.
 
-A interface está em inglês. O catálogo inicial depende dos dados disponíveis no computador. Para o AUR, confira o `PKGBUILD` e as dependências antes de aprovar a compilação no Paru.
+Experimente buscar `duplicates` para encontrar aplicativos instalados mais de uma vez. Você pode escolher qual cópia abrir e manter as demais. Para levar sua seleção a outro computador, use **Configurações → Lista de programas**.
+
+O catálogo começa com os dados disponíveis no computador. Para o AUR, confira o `PKGBUILD` e as dependências antes de aprovar a compilação no Paru.
 
 ### Compilar e executar
 
-No Arch Linux x86_64, com [os pré-requisitos](docs/guia.md#compilação) instalados, execute como usuário comum.
+No Arch Linux x86_64, instale os [pré-requisitos](docs/guia.md#compilação). Na raiz do código-fonte da versão 0.1.0, execute como usuário comum.
 
 ```sh
-git clone --branch 0.0.1 https://github.com/danielescada/BTW.git
-cd BTW
+fvm install
 (cd app && fvm flutter build linux --release)
 ./btw
 ```
@@ -44,19 +45,20 @@ BTW brings together Arch repositories, the AUR through Paru, Flatpak, AppImage a
 ### Getting started
 
 1. In **Apps**, search for `firefox` or narrow the search with `firefox flatpak`. Use **Packages** to look up an exact package name.
-2. Click the icon to see your options. **Why grouped?** explains the match. Use the bookmark to save your choice.
+2. Click the icon to see your options. Use **Why grouped?** to inspect or correct a match. Bookmark your choice to remember it.
 3. Click **Queue install**. Open **Queue → Review changes** to check the packages and commands. To proceed, click **Apply…** and confirm.
-4. In **Settings**, reorder sources and choose **System**, **Light**, **Dark** or **OLED**.
+4. In **Settings**, set your language, reorder sources and choose **System**, **Light**, **Dark** or **OLED**.
 
-The interface is in English. The initial catalog depends on the data available on your computer. For AUR packages, inspect the `PKGBUILD` and dependencies before approving the build in Paru.
+Try searching for `duplicates` to find apps installed more than once. You can pick a copy to open and keep the others. To bring your selection to another computer, use **Settings → Software list**.
+
+BTW starts with the catalog data on your computer. For AUR packages, inspect the `PKGBUILD` and dependencies before approving the build in Paru.
 
 ### Build and run
 
-On Arch Linux x86_64, install the [prerequisites](docs/guide.md#building) and run these commands as a regular user.
+On Arch Linux x86_64, install the [prerequisites](docs/guide.md#building) and run these commands as a regular user from the root of the 0.1.0 source tree.
 
 ```sh
-git clone --branch 0.0.1 https://github.com/danielescada/BTW.git
-cd BTW
+fvm install
 (cd app && fvm flutter build linux --release)
 ./btw
 ```

@@ -6,6 +6,7 @@ import 'actions.dart';
 import 'appearance.dart';
 import 'catalog.dart';
 import 'details.dart';
+import 'desktop.dart';
 import 'manager.dart';
 import 'maintenance.dart';
 import 'preferences.dart';
@@ -138,6 +139,9 @@ class _BtwState extends State<Btw> {
   @override
   Widget build(BuildContext context) => MaterialApp(
     title: 'BTW',
+    locale: manager.language == 'system' ? null : Locale(manager.language),
+    supportedLocales: const [Locale('en'), Locale('pt', 'BR')],
+    localizationsDelegates: GlobalMaterialLocalizations.delegates,
     debugShowCheckedModeBanner: false,
     theme: light,
     darkTheme: manager.look == Look.oled ? oled : dark,
@@ -184,15 +188,34 @@ class _BrowserState extends State<Browser> {
   List<Package> raw = [];
   Application? open;
   final choices = <String, Offer>{};
+  static const channel = MethodChannel("dev.btw.Catalog/files");
+  bool acceptingDrop = false;
 
   @override
   void initState() {
     super.initState();
+    channel.setMethodCallHandler((call) async {
+      if (!mounted ||
+          acceptingDrop ||
+          manager.busy ||
+          catalog == null ||
+          ModalRoute.of(context)?.isCurrent != true ||
+          call.method != 'drop' ||
+          call.arguments is! String)
+        return;
+      acceptingDrop = true;
+      try {
+        await inspectDrop(context, manager, call.arguments);
+      } finally {
+        acceptingDrop = false;
+      }
+    });
     reload();
   }
 
   @override
   void dispose() {
+    channel.setMethodCallHandler(null);
     delay?.cancel();
     search.dispose();
     focus.dispose();
@@ -250,13 +273,16 @@ class _BrowserState extends State<Browser> {
     }
   }
 
+  bool packageQuery(String text) =>
+      text.startsWith('owns:/') || text.startsWith('provides:');
+
   void update() {
     delay?.cancel();
     suspended = null;
     if (!mounted || catalog == null) return;
     final ticket = ++request;
     final text = search.text.trim();
-    if (text.startsWith('owns:/') || text.startsWith('provides:')) {
+    if (page == PageKind.apps && packageQuery(text)) {
       page = PageKind.packages;
       inventoryView = InventoryView.all;
     }
@@ -283,6 +309,7 @@ class _BrowserState extends State<Browser> {
           query,
           sort: manager.sort,
           saved: manager.saved,
+          following: manager.following,
         );
         raw = [];
       }
@@ -298,8 +325,13 @@ class _BrowserState extends State<Browser> {
     if (page == PageKind.queue && manager.stage == Stage.review) {
       manager.resetReview();
     }
+    if (destination == PageKind.apps && packageQuery(search.text.trim())) {
+      search.clear();
+    }
     final returning =
-        destination == suspended && search.text.trim().toLowerCase() == query;
+        destination == suspended &&
+        !search.text.trim().startsWith('owns:/') &&
+        search.text.trim().toLowerCase() == query;
     if (browsing) {
       final controller = packages ? packageScroll : appScroll;
       suspendedOffset = controller.hasClients ? controller.offset : 0;
@@ -325,6 +357,7 @@ class _BrowserState extends State<Browser> {
         query,
         sort: manager.sort,
         saved: manager.saved,
+        following: manager.following,
       );
       if (!shown.contains(open)) open = null;
     }
@@ -373,7 +406,11 @@ class _BrowserState extends State<Browser> {
     message(
       context,
       added
-          ? 'Saved ${selected.package} as your choice for ${app.name}.'
+          ? context.pt
+                ? '${selected.package} salvo para ${app.name}.'
+                : 'Saved ${selected.package} as your choice for ${app.name}.'
+          : context.pt
+          ? 'Escolha de ${app.name} removida.'
           : 'Removed the saved choice for ${app.name}.',
     );
   }
@@ -434,7 +471,9 @@ class _BrowserState extends State<Browser> {
       });
       message(
         context,
-        '${counted(result.length, "Snap Store result")} checked.',
+        context.pt
+            ? 'Snap Store · ${result.length} resultados verificados.'
+            : '${counted(result.length, "Snap Store result")} checked.',
       );
     } catch (e) {
       if (mounted) message(context, e.toString());
@@ -450,19 +489,23 @@ class _BrowserState extends State<Browser> {
       context: context,
       builder: (ctx) => AlertDialog(
         scrollable: true,
-        title: const Text('Local catalog', style: title),
+        title: Text(context.t('Local catalog'), style: title),
         content: SizedBox(
           width: 470,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                '${counted(data.apps.length, "app")} · ${quantity(data.results(CatalogView.multiple, '').length)} with multiple sources',
+                context.pt
+                    ? '${quantity(data.apps.length)} aplicativos · ${quantity(data.results(CatalogView.multiple, '').length)} com várias fontes'
+                    : '${counted(data.apps.length, "app")} · ${quantity(data.results(CatalogView.multiple, '').length)} with multiple sources',
                 style: TextStyle(color: c.fern, fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 12),
-              const Text(
-                'Reload rescans local metadata. Use Settings for online catalogs and Updates to check for new versions.',
+              Text(
+                context.t(
+                  'Reload rescans local metadata. Use Settings for online catalogs and Updates to check for new versions.',
+                ),
               ),
               const SizedBox(height: 14),
               for (final row in data.inputs)
@@ -471,8 +514,10 @@ class _BrowserState extends State<Browser> {
                   child: Text(row),
                 ),
               const SizedBox(height: 14),
-              const Text(
-                'Grouping uses AppStream IDs, explicit aliases, or a unique name paired with a matching project URL or desktop ID. A name alone is only a possible match. Installed package names do not establish their original source.',
+              Text(
+                context.t(
+                  'Grouping uses AppStream IDs, explicit aliases, or a unique name paired with a matching project URL or desktop ID. A name alone is only a possible match. Installed package names do not establish their original source.',
+                ),
               ),
               for (final warning in data.warnings) Note(warning, danger: true),
               if (manager.storageError != null)
@@ -483,7 +528,7 @@ class _BrowserState extends State<Browser> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Close'),
+            child: Text(context.t('Close')),
           ),
         ],
       ),
@@ -519,7 +564,7 @@ class _BrowserState extends State<Browser> {
         builder: (_, value, _) => value.text.isEmpty
             ? const SizedBox.shrink()
             : IconButton(
-                tooltip: 'Clear search',
+                tooltip: context.t('Clear search'),
                 onPressed: () {
                   search.clear();
                   update();
@@ -528,7 +573,9 @@ class _BrowserState extends State<Browser> {
                 icon: const Icon(Icons.close, size: 17),
               ),
       ),
-      hintText: packages ? 'Search package names' : 'Search apps or packages',
+      hintText: packages
+          ? context.t('Search package names')
+          : context.t('Search apps or packages'),
       hintStyle: TextStyle(color: c.muted, fontSize: 15),
       fillColor: c.mist,
       filled: true,
@@ -554,18 +601,18 @@ class _BrowserState extends State<Browser> {
       children: [
         if (catalog != null && w > 540)
           IconButton(
-            tooltip: 'Import AppImage',
+            tooltip: context.t('Import AppImage'),
             onPressed: manager.busy ? null : () => pickImage(context, manager),
             icon: const Icon(Icons.add_box_outlined, size: 20),
           ),
         IconButton(
-          tooltip: 'Reload local catalog',
+          tooltip: context.t('Reload local catalog'),
           onPressed: loading || manager.busy ? null : reload,
           icon: const Icon(Icons.refresh, size: 21),
         ),
         if (catalog != null) ...[
           IconButton(
-            tooltip: 'Settings',
+            tooltip: context.t('Settings'),
             onPressed: manager.busy
                 ? null
                 : () => page == PageKind.settings
@@ -677,7 +724,7 @@ class _BrowserState extends State<Browser> {
         if (packages)
           TextButton.icon(
             icon: const Icon(Icons.cleaning_services_outlined, size: 16),
-            label: const Text('Cleanup'),
+            label: Text(context.t('Cleanup')),
             onPressed: manager.busy
                 ? null
                 : () => showCleanup(context, manager, catalog!),
@@ -717,7 +764,11 @@ class _BrowserState extends State<Browser> {
               view == CatalogView.all)
             TextButton(
               onPressed: looking ? null : findSnaps,
-              child: Text(looking ? 'Checking…' : 'Search Snap Store'),
+              child: Text(
+                looking
+                    ? context.t('Checking…')
+                    : context.t('Search Snap Store'),
+              ),
             ),
         ],
       ],
@@ -770,6 +821,10 @@ class _BrowserState extends State<Browser> {
                       offer: chosen(shown[j]),
                       manager: manager,
                       active: shown[j] == open,
+                      catalog: catalog!,
+                      refresh: () {
+                        if (view == CatalogView.following) update();
+                      },
                       onTap: () => show(shown[j]),
                     ),
                   )
@@ -844,7 +899,9 @@ class _BrowserState extends State<Browser> {
         final p = raw[i];
         final matches = catalog!.matches(p);
         final data = [
-          p.aurMatch ? 'Local · AUR name match' : p.source,
+          p.aurMatch
+              ? context.t('Local · AUR name match')
+              : context.originLabel(context.t(p.source)),
           if (p.ref?.channel.isNotEmpty == true) p.ref!.channel,
           if (p.version.isNotEmpty) p.version,
           if (p.offer.status.isNotEmpty) p.offer.status,
@@ -874,7 +931,7 @@ class _BrowserState extends State<Browser> {
             overflow: TextOverflow.ellipsis,
           ),
           trailing: IconButton(
-            tooltip: 'Package details',
+            tooltip: context.t('Package details'),
             onPressed: () => inspect(p),
             icon: Icon(
               manager.has(Job.forOffer(p.offer))
@@ -896,8 +953,8 @@ class _BrowserState extends State<Browser> {
       return Center(
         child: Text(
           loading
-              ? 'Reading the local catalog…'
-              : 'Could not load the catalog. Try reloading.',
+              ? context.t('Reading the local catalog…')
+              : context.t('Could not load the catalog. Try reloading.'),
         ),
       );
     }
@@ -928,7 +985,13 @@ class _BrowserState extends State<Browser> {
           children: [
             Text(
               !packages && view == CatalogView.saved && query.isEmpty
-                  ? 'Use the bookmark in an app to save a source and build.'
+                  ? context.t(
+                      'Use the bookmark in an app to save a source and build.',
+                    )
+                  : context.pt
+                  ? (packages
+                        ? 'Nenhum pacote encontrado.'
+                        : 'Nenhum app encontrado.')
                   : 'No matching ${packages ? "packages" : "apps"}.',
             ),
             if (!packages && view != CatalogView.all)
@@ -937,7 +1000,7 @@ class _BrowserState extends State<Browser> {
                   view = CatalogView.all;
                   update();
                 },
-                child: const Text('Show all apps'),
+                child: Text(context.t('Show all apps')),
               ),
             if (!packages && view != CatalogView.copies)
               TextButton(
@@ -945,7 +1008,7 @@ class _BrowserState extends State<Browser> {
                   inventoryView = InventoryView.all;
                   navigate(PageKind.packages);
                 },
-                child: const Text('Search packages'),
+                child: Text(context.t('Search packages')),
               ),
           ],
         ),
@@ -966,7 +1029,9 @@ class _BrowserState extends State<Browser> {
           ConstrainedBox(
             constraints: BoxConstraints(maxWidth: width * 0.34),
             child: Text(
-              counted(count, packages ? "package" : "app"),
+              context.pt
+                  ? '${quantity(count).replaceAll(',', '.')} ${packages ? 'pacote' : 'app'}${count == 1 ? '' : 's'}'
+                  : counted(count, packages ? "package" : "app"),
               style: TextStyle(color: c.muted, fontSize: 14),
               overflow: TextOverflow.ellipsis,
             ),
@@ -975,12 +1040,15 @@ class _BrowserState extends State<Browser> {
             const SizedBox(width: 20),
             Icon(Icons.circle, size: 7, color: c.fern),
             const SizedBox(width: 6),
-            Text('Installed', style: TextStyle(color: c.muted, fontSize: 14)),
+            Text(
+              context.t('Installed'),
+              style: TextStyle(color: c.muted, fontSize: 14),
+            ),
           ],
           const SizedBox(width: 12),
           if (width < 541)
             IconButton(
-              tooltip: 'Import AppImage',
+              tooltip: context.t('Import AppImage'),
               icon: const Icon(Icons.add_box_outlined, size: 19),
               onPressed: () => pickImage(context, manager),
             ),
@@ -995,8 +1063,8 @@ class _BrowserState extends State<Browser> {
                       : Icons.warning_amber,
                   size: 17,
                 ),
-                label: const Text(
-                  'Local catalog',
+                label: Text(
+                  context.t('Local catalog'),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -1071,8 +1139,12 @@ class _BrowserState extends State<Browser> {
                   padding: const EdgeInsets.fromLTRB(29, 4, 20, 5),
                   child: Text(
                     view == CatalogView.possible
-                        ? 'These AUR names resemble an Arch package. Choose an app to check the match.'
-                        : 'Apps with the same display name stay separate unless their identities match.',
+                        ? context.t(
+                            'These AUR names resemble an Arch package. Choose an app to check the match.',
+                          )
+                        : context.t(
+                            'Apps with the same display name stay separate unless their identities match.',
+                          ),
                     style: TextStyle(fontSize: 14, color: c.muted),
                   ),
                 ),
@@ -1094,18 +1166,25 @@ class _AppTile extends StatefulWidget {
     required this.offer,
     required this.active,
     required this.onTap,
+    required this.catalog,
+    required this.refresh,
   });
   final Application app;
   final Manager manager;
   final Offer offer;
   final bool active;
-  final VoidCallback onTap;
+  final VoidCallback onTap, refresh;
+  final Catalog catalog;
   @override
   State<_AppTile> createState() => _AppTileState();
 }
 
 class _AppTileState extends State<_AppTile> {
   bool hover = false;
+  // Expand on the first click without waiting for the double-click timeout.
+  final sinceTap = Stopwatch();
+  Offset? previous;
+  bool opening = false;
   @override
   Widget build(BuildContext context) {
     final a = widget.app, c = InkColors.of(context), m = widget.manager;
@@ -1114,102 +1193,164 @@ class _AppTileState extends State<_AppTile> {
     final queued = a.offers.any(
       (o) => m.pending.containsKey(Job.forOffer(o).id),
     );
-    return Semantics(
-      selected: selected,
-      button: true,
-      child: InkWell(
-        onTap: widget.onTap,
-        onHover: (v) => setState(() => hover = v),
-        hoverColor: Colors.transparent,
-        focusColor: c.tint,
-        highlightColor: Colors.transparent,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 9),
-          child: Column(
-            children: [
-              const SizedBox(height: 24),
-              AnimatedScale(
-                scale: hover ? 1.07 : 1,
-                duration: const Duration(milliseconds: 140),
-                curve: Curves.easeOut,
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    AppIcon(a.icon, size: 62),
-                    if (a.installed)
-                      Positioned(
-                        bottom: 2,
-                        right: -8,
-                        child: Tooltip(
-                          message: a.installations.length > 1
-                              ? '${a.installations.length} installed copies'
-                              : 'Installed',
-                          child: Semantics(
-                            label: 'Installed',
-                            child: Container(
-                              width: 11,
-                              height: 11,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: c.fern,
-                                border: Border.all(color: c.paper, width: 2),
+    void menu(Offset p) =>
+        appMenu(context, p, m, widget.catalog, a, widget.offer, widget.refresh);
+    void keyboardMenu() {
+      final box = context.findRenderObject() as RenderBox;
+      menu(box.localToGlobal(box.size.center(Offset.zero)));
+    }
+
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.f10, shift: true):
+            keyboardMenu,
+        const SingleActivator(LogicalKeyboardKey.contextMenu): keyboardMenu,
+        if (a.installed)
+          const SingleActivator(LogicalKeyboardKey.enter, control: true): () =>
+              launchApp(context, widget.catalog, a, widget.offer),
+      },
+      child: GestureDetector(
+        onTertiaryTapUp: (_) => openPage(context, a.homepage),
+        child: Semantics(
+          selected: selected,
+          button: true,
+          label: [
+            a.name,
+            widget.offer.package,
+            if (a.installed) context.t('Installed'),
+            if (queued) context.t('Queued'),
+          ].join(', '),
+          onTap: widget.onTap,
+          excludeSemantics: true,
+          child: InkWell(
+            onTapUp: (tap) {
+              opening =
+                  a.installed &&
+                  previous != null &&
+                  (previous! - tap.globalPosition).distance < 12 &&
+                  sinceTap.elapsedMilliseconds < 300;
+              previous = opening ? null : tap.globalPosition;
+              sinceTap
+                ..reset()
+                ..start();
+            },
+            onTap: () {
+              if (opening) {
+                opening = false;
+                launchApp(context, widget.catalog, a, widget.offer);
+              } else {
+                widget.onTap();
+              }
+            },
+            onSecondaryTapDown: (e) => menu(e.globalPosition),
+            onHover: (v) => setState(() => hover = v),
+            hoverColor: Colors.transparent,
+            focusColor: c.tint,
+            highlightColor: Colors.transparent,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 9),
+              child: Column(
+                children: [
+                  const SizedBox(height: 24),
+                  AnimatedScale(
+                    scale: hover ? 1.07 : 1,
+                    duration: const Duration(milliseconds: 140),
+                    curve: Curves.easeOut,
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        AppIcon(a.icon, size: 62),
+                        if (a.installed)
+                          Positioned(
+                            bottom: 2,
+                            right: -8,
+                            child: Tooltip(
+                              message: a.installations.length > 1
+                                  ? '${a.installations.length} installed copies'
+                                  : 'Installed',
+                              child: Semantics(
+                                label: 'Installed',
+                                child: Container(
+                                  width: 11,
+                                  height: 11,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: c.fern,
+                                    border: Border.all(
+                                      color: c.paper,
+                                      width: 2,
+                                    ),
+                                  ),
+                                ),
                               ),
                             ),
                           ),
+                        if (queued)
+                          Positioned(
+                            top: -1,
+                            right: -14,
+                            child: Tooltip(
+                              message: context.t('Queued'),
+                              child: Icon(
+                                Icons.layers,
+                                size: 17,
+                                color: c.fern,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 11),
+                  Tooltip(
+                    message: a.name,
+                    child: Text(
+                      a.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        height: 1.25,
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
+                        color: selected || hover ? c.fern : c.ink,
+                        decoration: selected ? TextDecoration.underline : null,
+                        decorationColor: c.fern,
+                      ),
+                    ),
+                  ),
+                  if (m.packagesShown) ...[
+                    const SizedBox(height: 4),
+                    Tooltip(
+                      message: pkg,
+                      child: Text(
+                        pkg,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: mono.copyWith(
+                          color: selected ? c.fern : c.muted,
                         ),
                       ),
-                    if (queued)
-                      Positioned(
-                        top: -1,
-                        right: -14,
-                        child: Tooltip(
-                          message: 'Queued',
-                          child: Icon(Icons.layers, size: 17, color: c.fern),
-                        ),
-                      ),
+                    ),
                   ],
-                ),
+                  if (m.summariesShown) ...[
+                    const SizedBox(height: 7),
+                    Text(
+                      widget.offer.possible
+                          ? context.t('Possible AUR match')
+                          : a.description(context.pt),
+                      maxLines: 2,
+                      textAlign: TextAlign.center,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 14,
+                        height: 1.24,
+                        color: c.muted,
+                      ),
+                    ),
+                  ],
+                ],
               ),
-              const SizedBox(height: 11),
-              Tooltip(
-                message: a.name,
-                child: Text(
-                  a.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    height: 1.25,
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,
-                    color: selected || hover ? c.fern : c.ink,
-                    decoration: selected ? TextDecoration.underline : null,
-                    decorationColor: c.fern,
-                  ),
-                ),
-              ),
-              if (m.packagesShown) ...[
-                const SizedBox(height: 4),
-                Tooltip(
-                  message: pkg,
-                  child: Text(
-                    pkg,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: mono.copyWith(color: selected ? c.fern : c.muted),
-                  ),
-                ),
-              ],
-              if (m.summariesShown) ...[
-                const SizedBox(height: 7),
-                Text(
-                  widget.offer.possible ? 'Possible AUR match' : a.summary,
-                  maxLines: 2,
-                  textAlign: TextAlign.center,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 14, height: 1.24, color: c.muted),
-                ),
-              ],
-            ],
+            ),
           ),
         ),
       ),

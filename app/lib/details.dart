@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'appearance.dart';
 import 'catalog.dart';
+import 'desktop.dart';
 
 import 'actions.dart';
 import 'manager.dart';
@@ -34,7 +35,11 @@ class Details extends StatelessWidget {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, change) => AlertDialog(
-          title: Text('Switch ${app.name} to ${selected.kind}?'),
+          title: Text(
+            context.pt
+                ? 'Trocar a fonte de ${app.name} para ${selected.kind}?'
+                : 'Switch ${app.name} to ${selected.kind}?',
+          ),
           scrollable: true,
           content: SizedBox(
             width: 475,
@@ -49,19 +54,29 @@ class Details extends StatelessWidget {
                       for (final o in candidates)
                         DropdownMenuItem(
                           value: o,
-                          child: Text('${o.source} · ${o.package}'),
+                          child: Text(
+                            '${context.originLabel(o.source)} · ${o.package}',
+                          ),
                         ),
                     ],
                     onChanged: (o) => change(() => old = o!),
                   ),
-                SelectableText(SourceChange(app.id, old, selected).description),
+                SelectableText(
+                  context.originLabel(
+                    SourceChange(app.id, old, selected).description,
+                  ),
+                ),
                 const SizedBox(height: 14),
-                const Text(
-                  'Install the new copy first. Once both copies are verified, BTW will save the new choice and offer a separate removal for the old one.',
+                Text(
+                  context.t(
+                    'Install the new copy first. Once both copies are verified, BTW will save the new choice and offer a separate removal for the old one.',
+                  ),
                 ),
                 const SizedBox(height: 10),
-                const Text(
-                  'Preferences and personal files are not migrated. Open the new copy and check your data before removing the previous one.',
+                Text(
+                  context.t(
+                    'Preferences and personal files are not migrated. Open the new copy and check your data before removing the previous one.',
+                  ),
                 ),
                 for (final o in [old, selected])
                   if (o.kind == 'Flatpak')
@@ -74,12 +89,12 @@ class Details extends StatelessWidget {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cancel'),
+              child: Text(context.t('Cancel')),
             ),
             FilledButton(
               onPressed: () =>
                   Navigator.pop(ctx, SourceChange(app.id, old, selected)),
-              child: const Text('Queue installation'),
+              child: Text(context.t('Queue installation')),
             ),
           ],
         ),
@@ -93,21 +108,27 @@ class Details extends StatelessWidget {
     final copy = await showDialog<Offer>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('Installed copies · ${app.name}'),
+        title: Text(
+          context.pt
+              ? 'Cópias instaladas · ${app.name}'
+              : 'Installed copies · ${app.name}',
+        ),
         scrollable: true,
         content: SizedBox(
           width: 480,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'Choose a preferred copy. The others will stay installed unless you queue their removal.',
+              Text(
+                context.t(
+                  'Choose a preferred copy. The others will stay installed unless you queue their removal.',
+                ),
               ),
               for (final o in app.installations)
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   leading: Icon(symbol(o.kind)),
-                  title: Text(o.source),
+                  title: Text(context.originLabel(o.source)),
                   subtitle: Text(
                     [
                       o.package,
@@ -130,7 +151,7 @@ class Details extends StatelessWidget {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Close'),
+            child: Text(context.t('Close')),
           ),
         ],
       ),
@@ -140,23 +161,29 @@ class Details extends StatelessWidget {
     choose(copy);
   }
 
-  String facts(Offer o) {
+  String facts(BuildContext context, Offer o) {
     final p = app.metadata[o];
     return [
       switch (o.kind) {
-        'Flatpak' => 'Sandbox · ${o.origin.split(' · ').last} installation',
+        'Flatpak' =>
+          context.pt
+              ? 'Isolado · ${o.origin.endsWith('user') ? 'usuário' : 'sistema'}'
+              : 'Sandbox · ${o.origin.split(' · ').last} installation',
         'AUR' =>
           o.build == 'Prebuilt'
-              ? 'Community recipe · Prebuilt binary'
-              : 'Community recipe · Local build',
-        'Arch' => 'Native package',
-        'AppImage' => 'Standalone executable',
+              ? context.t('Community recipe · Prebuilt binary')
+              : context.t('Community recipe · Local build'),
+        'Arch' => context.t('Native package'),
+        'AppImage' => context.t('Standalone executable'),
         'Snap' => 'Snap · ${o.channel}',
-        _ => 'Local installation',
+        _ => context.t('Local installation'),
       },
       if (p != null && p.download > 0 && o.installed.isEmpty)
-        '${bytes(p.download)} archive',
-      if (p != null && p.size > 0) '${bytes(p.size)} on disk',
+        context.pt
+            ? 'arquivo de ${bytes(p.download)}'
+            : '${bytes(p.download)} archive',
+      if (p != null && p.size > 0)
+        context.pt ? '${bytes(p.size)} em disco' : '${bytes(p.size)} on disk',
     ].join('  ·  ');
   }
 
@@ -178,7 +205,11 @@ class Details extends StatelessWidget {
                 )
                 .toList();
             return AlertDialog(
-              title: Text('Link ${o.package} to…'),
+              title: Text(
+                context.pt
+                    ? 'Vincular ${o.package} a…'
+                    : 'Link ${o.package} to…',
+              ),
               content: SizedBox(
                 width: 440,
                 height: 380,
@@ -188,8 +219,8 @@ class Details extends StatelessWidget {
                       autofocus: true,
                       onChanged: (s) =>
                           set(() => filter = s.trim().toLowerCase()),
-                      decoration: const InputDecoration(
-                        hintText: 'Find another app',
+                      decoration: InputDecoration(
+                        hintText: context.t('Find another app'),
                       ),
                     ),
                     Expanded(
@@ -208,7 +239,7 @@ class Details extends StatelessWidget {
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(ctx),
-                  child: const Text('Cancel'),
+                  child: Text(context.t('Cancel')),
                 ),
               ],
             );
@@ -246,7 +277,8 @@ class Details extends StatelessWidget {
             children: [
               SelectableText(app.id, style: mono.copyWith(color: c.fern)),
               const SizedBox(height: 10),
-              if (app.summary.isNotEmpty) Text(app.summary),
+              if (app.description(context.pt).isNotEmpty)
+                Text(app.description(context.pt)),
               const SizedBox(height: 15),
               for (final o in app.offers) ...[
                 Divider(color: c.line),
@@ -254,7 +286,7 @@ class Details extends StatelessWidget {
                   children: [
                     Expanded(
                       child: Text(
-                        '${o.label} · ${o.origin}',
+                        context.originLabel('${o.label} · ${o.origin}'),
                         style: TextStyle(
                           color: c.muted,
                           fontWeight: FontWeight.w600,
@@ -263,26 +295,32 @@ class Details extends StatelessWidget {
                     ),
                     TextButton(
                       onPressed: () => Navigator.pop(context, o),
-                      child: Text(o == selected ? 'Selected' : 'Inspect'),
+                      child: Text(
+                        o == selected
+                            ? context.t('Selected')
+                            : context.t('Inspect'),
+                      ),
                     ),
                     if (catalog.owners.containsKey(o))
                       PopupMenuButton<String>(
-                        tooltip: 'Edit grouping',
+                        tooltip: context.t('Edit grouping'),
                         onSelected: (value) => edit(context, o, value),
                         itemBuilder: (_) => [
                           if (app.offers.length > 1)
-                            const PopupMenuItem(
+                            PopupMenuItem(
                               value: 'separate',
-                              child: Text('Separate this package'),
+                              child: Text(context.t('Separate this package')),
                             ),
-                          const PopupMenuItem(
+                          PopupMenuItem(
                             value: 'link',
-                            child: Text('Link to another app'),
+                            child: Text(context.t('Link to another app')),
                           ),
                           if (manager.links.containsKey(catalog.linkKey(o)))
-                            const PopupMenuItem(
+                            PopupMenuItem(
                               value: 'reset',
-                              child: Text('Restore original grouping'),
+                              child: Text(
+                                context.t('Restore original grouping'),
+                              ),
                             ),
                         ],
                       ),
@@ -292,17 +330,17 @@ class Details extends StatelessWidget {
                 if (o.version.isNotEmpty || o.installed.isNotEmpty)
                   Text(
                     [
-                      o.status,
-                      o.versionText,
+                      context.t(o.status),
+                      context.t(o.versionText),
                     ].where((s) => s.isNotEmpty).join('  ·  '),
                   ),
                 const SizedBox(height: 5),
                 Text(
                   [
-                    facts(o),
+                    facts(context, o),
                     if (manager.links.containsKey(catalog.linkKey(o)))
-                      'Grouped manually on this device',
-                    o.evidence,
+                      context.t('Grouped manually on this device'),
+                    context.evidenceLabel(o.evidence),
                   ].join('\n'),
                   style: TextStyle(color: c.muted, fontSize: 14),
                 ),
@@ -314,7 +352,7 @@ class Details extends StatelessWidget {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Close'),
+            child: Text(context.t('Close')),
           ),
         ],
       ),
@@ -362,7 +400,7 @@ class Details extends StatelessWidget {
                   child: Padding(
                     padding: const EdgeInsets.only(top: 7),
                     child: Text(
-                      label,
+                      context.t(label),
                       style: TextStyle(fontSize: 14, color: c.muted),
                     ),
                   ),
@@ -421,7 +459,9 @@ class Details extends StatelessWidget {
           Text(app.name, style: title.copyWith(fontSize: 21)),
           const SizedBox(height: 6),
           Text(
-            app.summary.isEmpty ? app.id : app.summary,
+            app.description(context.pt).isEmpty
+                ? app.id
+                : app.description(context.pt),
             maxLines: 4,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(color: c.muted, fontSize: 15),
@@ -438,17 +478,17 @@ class Details extends StatelessWidget {
           children: [
             Expanded(
               child: Text(
-                selected.source,
+                context.originLabel(selected.source),
                 style: TextStyle(fontSize: 14, color: c.muted),
               ),
             ),
             if (!selected.possible)
               IconButton(
                 tooltip: remembered
-                    ? 'Forget this choice'
+                    ? context.t('Forget this choice')
                     : saved == null
-                    ? 'Save this choice'
-                    : 'Use this as the saved choice',
+                    ? context.t('Save this choice')
+                    : context.t('Use this as the saved choice'),
                 onPressed: bookmark,
                 icon: Icon(
                   remembered ? Icons.bookmark : Icons.bookmark_border,
@@ -474,7 +514,7 @@ class Details extends StatelessWidget {
         const SizedBox(height: 5),
         if (selected.status.isNotEmpty)
           Text(
-            selected.status,
+            context.t(selected.status),
             style: TextStyle(
               fontSize: 15,
               color: c.fern,
@@ -483,26 +523,29 @@ class Details extends StatelessWidget {
           ),
         if (selected.versionText.isNotEmpty)
           Text(
-            selected.versionText,
+            context.t(selected.versionText),
             style: TextStyle(fontSize: 14, color: c.muted),
           ),
-        Text(facts(selected), style: TextStyle(color: c.muted, fontSize: 14)),
+        Text(
+          facts(context, selected),
+          style: TextStyle(color: c.muted, fontSize: 14),
+        ),
         if (selected.possible)
-          const Text(
-            'Unverified name match',
+          Text(
+            context.t('Unverified name match'),
             style: TextStyle(fontWeight: FontWeight.w600),
           ),
         if (selected.kind == 'AUR' && selected.installed.isNotEmpty)
           Text(
-            'Original install source unknown',
+            context.t('Original install source unknown'),
             style: TextStyle(color: c.muted, fontSize: 13),
           ),
         if (otherCopies.isNotEmpty) ...[
           const SizedBox(height: 6),
           Text(
             selected.installed.isEmpty
-                ? 'Currently installed'
-                : 'Also installed',
+                ? context.t('Currently installed')
+                : context.t('Also installed'),
             style: TextStyle(fontSize: 14, color: c.muted),
           ),
           for (final o in otherCopies)
@@ -518,14 +561,14 @@ class Details extends StatelessWidget {
               label: Text(
                 [
                   if (o.kind == 'Flatpak') ...[
-                    o.source,
+                    context.originLabel(o.source),
                     o.channel,
                   ] else ...[
                     o.kind,
                     o.package,
                   ],
                   if (o.installed != o.status) o.installed,
-                  if (manager.has(Job.forOffer(o))) 'Removal queued',
+                  if (manager.has(Job.forOffer(o))) context.t('Removal queued'),
                 ].where((v) => v.isNotEmpty).join('  ·  '),
               ),
             ),
@@ -536,10 +579,17 @@ class Details extends StatelessWidget {
           runSpacing: 5,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
+            if (selected.installed.isNotEmpty &&
+                launchOptions(catalog, selected).isNotEmpty)
+              TextButton.icon(
+                icon: const Icon(Icons.launch, size: 17),
+                onPressed: () => launchApp(context, catalog, app, selected),
+                label: Text(context.t('Open')),
+              ),
             if (app.installations.length > 1)
               TextButton(
                 onPressed: () => manageCopies(context),
-                child: const Text('Manage copies'),
+                child: Text(context.t('Manage copies')),
               ),
             if (canSwitch && !manager.has(Job.forOffer(selected)))
               TextButton.icon(
@@ -547,7 +597,11 @@ class Details extends StatelessWidget {
                 onPressed: manager.busy
                     ? null
                     : () => switchSource(context, candidates),
-                label: Text('Switch to ${selected.kind}'),
+                label: Text(
+                  context.pt
+                      ? 'Trocar para ${selected.kind}'
+                      : 'Switch to ${selected.kind}',
+                ),
               ),
             OfferAction(
               offer: selected,
@@ -561,12 +615,12 @@ class Details extends StatelessWidget {
                 manager,
                 catalog,
                 selected,
-                summary: app.summary,
+                summary: app.description(context.pt),
                 name: app.name,
                 icon: app.icon,
               ),
               style: TextButton.styleFrom(padding: EdgeInsets.zero),
-              child: const Text('Details'),
+              child: Text(context.t('Details')),
             ),
             if (app.offers.length > 1 || catalog.owners.containsKey(selected))
               TextButton.icon(
@@ -578,7 +632,9 @@ class Details extends StatelessWidget {
                 ),
                 icon: const Icon(Icons.account_tree_outlined, size: 16),
                 label: Text(
-                  app.offers.length > 1 ? 'Why grouped?' : 'Grouping',
+                  app.offers.length > 1
+                      ? context.t('Why grouped?')
+                      : context.t('Grouping'),
                 ),
               ),
           ],
@@ -645,7 +701,7 @@ class Details extends StatelessWidget {
           right: 3,
           child: IconButton(
             onPressed: close,
-            tooltip: 'Close details',
+            tooltip: context.t('Close details'),
             icon: const Icon(Icons.close, size: 18),
           ),
         ),

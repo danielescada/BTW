@@ -11,7 +11,9 @@ struct Component {
     id: String,
     name: String,
     summary: String,
+    summary_pt: String,
     categories: Vec<String>,
+    screenshots: Vec<String>,
     homepage: String,
     package: String,
     bundle: String,
@@ -48,6 +50,20 @@ fn components(xml: &str, mut visit: impl FnMut(Component)) -> Result<(), String>
                     id: child(n, "id"),
                     name: child(n, "name"),
                     summary: child(n, "summary"),
+                    summary_pt: ["pt_BR", "pt-BR", "pt"]
+                        .iter()
+                        .find_map(|locale| {
+                            n.children()
+                                .find(|s| {
+                                    s.has_tag_name("summary")
+                                        && s.attribute((roxmltree::NS_XML_URI, "lang"))
+                                            == Some(*locale)
+                                })
+                                .and_then(|v| v.text())
+                        })
+                        .unwrap_or("")
+                        .trim()
+                        .to_string(),
                     categories: n
                         .descendants()
                         .filter(|c| c.has_tag_name("category"))
@@ -61,6 +77,17 @@ fn components(xml: &str, mut visit: impl FnMut(Component)) -> Result<(), String>
                         .and_then(|n| n.text())
                         .unwrap_or_default()
                         .to_owned(),
+                    screenshots: n
+                        .descendants()
+                        .filter(|tag| {
+                            tag.has_tag_name("image") && tag.attribute("type") == Some("source")
+                        })
+                        .filter_map(|v| v.text())
+                        .map(str::trim)
+                        .filter(|v| v.starts_with("https://") && v.len() < 2048)
+                        .take(4)
+                        .map(String::from)
+                        .collect(),
                     package: child(n, "pkgname"),
                     bundle: child(n, "bundle"),
                     ..Default::default()
@@ -129,6 +156,12 @@ fn insert(apps: &mut Apps, component: &Component, mut offer: Offer, icons: &Path
     let id = canonical(&component.id);
     let a = apps.entry(id.into()).or_default();
     a.id = id.into();
+    if !component.summary_pt.is_empty() && a.summary_pt.is_empty() {
+        a.summary_pt = component.summary_pt.clone();
+    }
+    if a.screenshots.is_empty() {
+        a.screenshots = component.screenshots.clone();
+    }
     for category in &component.categories {
         if !a.categories.contains(category) {
             a.categories.push(category.clone());

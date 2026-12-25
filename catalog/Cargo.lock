@@ -44,7 +44,7 @@ dependencies = [
 
 [[package]]
 name = "btw-catalog"
-version = "0.0.5"
+version = "0.1.0"
 dependencies = [
  "alpm",
  "flate2",

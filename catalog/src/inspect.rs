@@ -377,6 +377,7 @@ pub fn request(op: &str, obj: Value) -> Result<Value, String> {
     let pkg = field("package");
     match op {
         "updates" => updates(field("kind"), field("origin")),
+        "archive" => crate::transactions::archive(field("path")),
         "owns" => {
             let path = field("path");
             if !Path::new(path).is_absolute()

@@ -5,6 +5,7 @@ import 'catalog.dart';
 import 'manager.dart';
 import 'maintenance.dart';
 import 'permissions.dart';
+import 'desktop.dart';
 
 IconData symbol(String kind) => switch (kind) {
   'Arch' => Icons.change_history,
@@ -31,7 +32,9 @@ Future<void> stageJob(
     if (!await confirm(
       context,
       'Replace this selection?',
-      'Replace ${existing.title} (${existing.hint}) with ${job.title} (${job.hint}) in the queue?',
+      context.pt
+          ? 'Substituir ${existing.title} (${existing.hint}) por ${job.title} (${job.hint}) na fila?'
+          : 'Replace ${existing.title} (${existing.hint}) with ${job.title} (${job.hint}) in the queue?',
       'Replace',
     )) {
       return;
@@ -42,7 +45,9 @@ Future<void> stageJob(
         !await confirm(
           context,
           'Unverified AUR match',
-          'The package name resembles this app. Check that ${job.package} really belongs to the project before building it.',
+          context.pt
+              ? 'Este nome lembra o do aplicativo. Verifique se ${job.package} pertence ao projeto antes de compilar.'
+              : 'The package name resembles this app. Check that ${job.package} really belongs to the project before building it.',
           'Queue exact package',
         )) {
       return;
@@ -80,7 +85,9 @@ Future<void> pickImage(
           final Json? data = snapshot.data as Json?;
           return AlertDialog(
             title: Text(
-              replace == null ? 'Import AppImage' : 'Replace AppImage',
+              replace == null
+                  ? context.t('Import AppImage')
+                  : context.t('Replace AppImage'),
               style: title,
             ),
             scrollable: true,
@@ -106,8 +113,12 @@ Future<void> pickImage(
                     SelectableText(data['digest'], style: mono),
                     Note(
                       replace == null
-                          ? 'BTW will create a separate executable copy and an app menu entry. Keep the original or move it later. Only import files you trust.'
-                          : 'The current copy will be saved as a backup. Verify this replacement comes from the same publisher.',
+                          ? context.t(
+                              'BTW will create a separate executable copy and an app menu entry. Keep the original or move it later. Only import files you trust.',
+                            )
+                          : context.t(
+                              'The current copy will be saved as a backup. Verify this replacement comes from the same publisher.',
+                            ),
                     ),
                   ],
                 ],
@@ -116,7 +127,7 @@ Future<void> pickImage(
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(ctx),
-                child: const Text('Cancel'),
+                child: Text(context.t('Cancel')),
               ),
               FilledButton(
                 onPressed: data == null
@@ -132,7 +143,7 @@ Future<void> pickImage(
                           'origin': 'BTW',
                         }),
                       ),
-                child: const Text('Add to queue'),
+                child: Text(context.t('Add to queue')),
               ),
             ],
           );
@@ -188,12 +199,12 @@ class OfferAction extends StatelessWidget {
                 existing: '${o.origin}/${o.package}',
               ),
         icon: const Icon(Icons.file_download_outlined, size: 17),
-        label: const Text('Import a copy'),
+        label: Text(context.t('Import a copy')),
       );
     }
     if (!staged && !catalog.tools.contains(missing)) {
       return Text(
-        'Requires $missing',
+        context.pt ? 'Requer $missing' : 'Requires $missing',
         style: TextStyle(color: InkColors.of(context).muted),
       );
     }
@@ -202,7 +213,9 @@ class OfferAction extends StatelessWidget {
       return OutlinedButton.icon(
         onPressed: manager.busy ? null : onTap,
         icon: const Icon(Icons.undo, size: 17),
-        label: Text('Undo ${job.verb.toLowerCase()}'),
+        label: Text(
+          context.pt ? 'Retirar da fila' : 'Undo ${job.verb.toLowerCase()}',
+        ),
       );
     }
     if (job.removal) {
@@ -216,7 +229,11 @@ class OfferAction extends StatelessWidget {
             style: OutlinedButton.styleFrom(
               foregroundColor: Theme.of(context).colorScheme.error,
             ),
-            label: Text(o.managed ? 'Queue removal' : 'Queue uninstall'),
+            label: Text(
+              o.managed
+                  ? context.t('Queue removal')
+                  : context.t('Queue uninstall'),
+            ),
           ),
           if (o.imageUpdate)
             FilledButton(
@@ -226,8 +243,8 @@ class OfferAction extends StatelessWidget {
                         stageJob(context, manager, Job.forOffer(o, 'replace')),
               child: Text(
                 manager.has(Job.forOffer(o, 'replace'))
-                    ? 'Undo update'
-                    : 'Queue update',
+                    ? context.t('Undo update')
+                    : context.t('Queue update'),
               ),
             ),
           if (o.managed && !o.upstream)
@@ -235,7 +252,7 @@ class OfferAction extends StatelessWidget {
               onPressed: manager.busy
                   ? null
                   : () => pickImage(context, manager, replace: o),
-              child: const Text('Replace…'),
+              child: Text(context.t('Replace…')),
             ),
         ],
       );
@@ -243,7 +260,9 @@ class OfferAction extends StatelessWidget {
     return FilledButton.icon(
       onPressed: manager.busy ? null : onTap,
       icon: const Icon(Icons.add, size: 18),
-      label: Text(alongside ? 'Install alongside' : 'Queue install'),
+      label: Text(
+        alongside ? context.t('Install alongside') : context.t('Queue install'),
+      ),
     );
   }
 }
@@ -346,7 +365,7 @@ class _PackageSheetState extends State<PackageSheet> {
       childrenPadding: const EdgeInsets.only(bottom: 12),
       shape: const Border(),
       title: Text(
-        '$name  ·  ${values.length}',
+        '${context.t(name)}  ·  ${values.length}',
         style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
       ),
       children: [
@@ -384,13 +403,15 @@ class _PackageSheetState extends State<PackageSheet> {
                         context: context,
                         builder: (ctx) => AlertDialog(
                           title: Text(key),
-                          content: const Text(
-                            'No exact package name found locally. This may be a virtual dependency supplied by another package.',
+                          content: Text(
+                            context.t(
+                              'No exact package name found locally. This may be a virtual dependency supplied by another package.',
+                            ),
                           ),
                           actions: [
                             TextButton(
                               onPressed: () => Navigator.pop(ctx),
-                              child: const Text('Close'),
+                              child: Text(context.t('Close')),
                             ),
                           ],
                         ),
@@ -414,7 +435,7 @@ class _PackageSheetState extends State<PackageSheet> {
           SizedBox(
             width: 112,
             child: Text(
-              label,
+              context.t(label),
               style: TextStyle(color: InkColors.of(context).muted),
             ),
           ),
@@ -435,9 +456,12 @@ class _PackageSheetState extends State<PackageSheet> {
           padding: const EdgeInsets.symmetric(vertical: 6),
           child: SelectableText(desc),
         ),
-      field('Version', data[aur ? 'Version' : 'version'] ?? 'Unavailable'),
+      field(
+        'Version',
+        data[aur ? 'Version' : 'version'] ?? context.t('Unavailable'),
+      ),
       if (data['reason'] != null) ...[
-        field('Reason', data['reason']),
+        field('Reason', context.t(data['reason'])),
         TextButton.icon(
           icon: const Icon(Icons.account_tree_outlined, size: 17),
           onPressed: () => showPaths(
@@ -446,10 +470,10 @@ class _PackageSheetState extends State<PackageSheet> {
             widget.catalog,
             widget.offer.package,
           ),
-          label: const Text('Why is this installed?'),
+          label: Text(context.t('Why is this installed?')),
         ),
       ],
-      if (who != null) field(aur ? 'Maintainer' : 'Packager', who),
+      if (who != null) field(aur ? 'Maintainer' : context.t('Packager'), who),
       if (url != null) field('Project', url),
       if (licenses is List && licenses.isNotEmpty)
         field('License', licenses.join(', ')),
@@ -467,12 +491,14 @@ class _PackageSheetState extends State<PackageSheet> {
         ExpansionTile(
           tilePadding: EdgeInsets.zero,
           title: Text(
-            'Installed files  ·  ${quantity(data["fileCount"])}',
+            context.pt
+                ? 'Arquivos instalados · ${data['fileCount']}'
+                : 'Installed files  ·  ${quantity(data["fileCount"])}',
             style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
           ),
           children: [
             if (files.length < data['fileCount'])
-              const Text('Showing the first 1,500 paths.'),
+              Text(context.t('Showing the first 1,500 paths.')),
             SizedBox(
               height: 220,
               child: ListView.builder(
@@ -497,6 +523,12 @@ class _PackageSheetState extends State<PackageSheet> {
   @override
   Widget build(BuildContext context) {
     final c = InkColors.of(context), o = widget.offer;
+    final shots =
+        widget.catalog.byPackage[o.package]
+            ?.where((a) => a.offers.any((v) => v.key == o.key))
+            .firstOrNull
+            ?.screenshots ??
+        const <String>[];
     return AlertDialog(
       insetPadding: const EdgeInsets.all(16),
       scrollable: true,
@@ -520,18 +552,19 @@ class _PackageSheetState extends State<PackageSheet> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              o.source,
+              context.originLabel(o.source),
               style: TextStyle(color: c.fern, fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 5),
             SelectableText(o.package, style: mono.copyWith(fontSize: 14)),
-            if (o.installed.isNotEmpty) Text(o.status),
-            if (o.version.isNotEmpty) Text(o.versionText),
+            if (o.installed.isNotEmpty) Text(context.t(o.status)),
+            if (o.version.isNotEmpty) Text(context.t(o.versionText)),
             if (widget.summary.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 10),
                 child: SelectableText(widget.summary),
               ),
+            if (shots.isNotEmpty) Screenshot(shots),
             if (o.possible)
               const Note(
                 'Possible match based only on the package name. Check the project and publisher.',
@@ -552,13 +585,13 @@ class _PackageSheetState extends State<PackageSheet> {
                   OutlinedButton.icon(
                     onPressed: loading == null ? () => fetch('aur-info') : null,
                     icon: const Icon(Icons.cloud_download_outlined, size: 17),
-                    label: const Text('Fetch AUR details'),
+                    label: Text(context.t('Fetch AUR details')),
                   ),
                   OutlinedButton.icon(
                     onPressed: () =>
                         showRecipes(context, widget.manager, o.package),
                     icon: const Icon(Icons.code, size: 17),
-                    label: const Text('Build files & diff'),
+                    label: Text(context.t('Build files & diff')),
                   ),
                 ],
               ),
@@ -569,7 +602,7 @@ class _PackageSheetState extends State<PackageSheet> {
               TextButton.icon(
                 onPressed: loading == null ? () => fetch('flatpak-info') : null,
                 icon: const Icon(Icons.policy_outlined, size: 17),
-                label: const Text('Fetch sandbox permissions'),
+                label: Text(context.t('Fetch sandbox permissions')),
               ),
             if (loading != null)
               const Padding(
@@ -588,7 +621,7 @@ class _PackageSheetState extends State<PackageSheet> {
             if (permissions != null) PermissionSummary(permissions!),
             if (o.evidence.isNotEmpty) ...[
               const Section('Source'),
-              SelectableText(o.evidence),
+              SelectableText(context.evidenceLabel(o.evidence)),
             ],
           ],
         ),
@@ -596,7 +629,7 @@ class _PackageSheetState extends State<PackageSheet> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Close'),
+          child: Text(context.t('Close')),
         ),
         ListenableBuilder(
           listenable: widget.manager,
@@ -627,7 +660,12 @@ Future<void> showRecipes(
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, change) => AlertDialog(
         insetPadding: const EdgeInsets.all(16),
-        title: Text('Build files · $package', style: title),
+        title: Text(
+          context.pt
+              ? 'Arquivos de compilação · $package'
+              : 'Build files · $package',
+          style: title,
+        ),
         content: SizedBox(
           width: 850,
           height: 550,
@@ -651,12 +689,13 @@ Future<void> showRecipes(
                 if (data['diff'] != '')
                   {
                     'name': data['baseline'] == true
-                        ? 'Since last review'
-                        : 'Latest commit diff',
+                        ? context.t('Since last review')
+                        : context.t('Latest commit diff'),
                     'body': data['diff'],
                   },
               ];
-              if (entries.isEmpty) return const Text('No files to display.');
+              if (entries.isEmpty)
+                return Text(context.t('No files to display.'));
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -697,12 +736,14 @@ Future<void> showRecipes(
                   const SizedBox(height: 8),
                   Text(
                     data['commit'] == baseline
-                        ? 'This revision was already reviewed.'
+                        ? context.t('This revision was already reviewed.')
                         : data['baseline'] == true
-                        ? 'Diff since your last marked review.'
+                        ? context.t('Diff since your last marked review.')
                         : baseline == null
-                        ? 'Diff against the previous commit.'
-                        : 'Previous review unavailable. Showing only the latest commit diff.',
+                        ? context.t('Diff against the previous commit.')
+                        : context.t(
+                            'Previous review unavailable. Showing only the latest commit diff.',
+                          ),
                   ),
                   TextButton(
                     onPressed: () {
@@ -710,10 +751,12 @@ Future<void> showRecipes(
                       manager.save();
                       Navigator.pop(ctx);
                     },
-                    child: const Text('Mark revision as reviewed'),
+                    child: Text(context.t('Mark revision as reviewed')),
                   ),
-                  const Text(
-                    'Previews may be truncated. Verify the final files in Paru.',
+                  Text(
+                    context.t(
+                      'Previews may be truncated. Verify the final files in Paru.',
+                    ),
                   ),
                 ],
               );
@@ -723,7 +766,7 @@ Future<void> showRecipes(
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Close'),
+            child: Text(context.t('Close')),
           ),
         ],
       ),

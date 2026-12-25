@@ -19,22 +19,24 @@ Future<void> showCleanup(
         Widget option(String kind, String value, String label) {
           final job = Job.cleanup(kind, value);
           return ListTile(
-            title: Text(label),
+            title: Text(context.t(label)),
             trailing: Icon(manager.has(job) ? Icons.undo : Icons.add),
             onTap: () => Navigator.pop(ctx, job),
           );
         }
 
         return AlertDialog(
-          title: const Text('Cleanup'),
+          title: Text(context.t('Cleanup')),
           scrollable: true,
           content: SizedBox(
             width: 460,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Choose a task to add to the queue. Review the list before applying changes.',
+                Text(
+                  context.t(
+                    'Choose a task to add to the queue. Review the list before applying changes.',
+                  ),
                 ),
                 if (catalog.tools.contains('paccache')) ...[
                   const Section('Package archives'),
@@ -42,7 +44,7 @@ Future<void> showCleanup(
                     crossAxisAlignment: WrapCrossAlignment.center,
                     spacing: 12,
                     children: [
-                      const Text('Versions to keep'),
+                      Text(context.t('Versions to keep')),
                       DropdownButton<int>(
                         value: keep,
                         items: [
@@ -63,7 +65,13 @@ Future<void> showCleanup(
                 option('Local', 'orphans', 'All orphan packages'),
                 if (catalog.tools.contains('flatpak'))
                   for (final scope in ['user', 'system'])
-                    option('Flatpak', scope, 'Unused Flatpak refs · $scope'),
+                    option(
+                      'Flatpak',
+                      scope,
+                      context.pt
+                          ? 'Flatpaks sem uso · ${context.t(scope)}'
+                          : 'Unused Flatpak refs · $scope',
+                    ),
                 const Note(
                   'Use the Orphans filter to review packages individually. Flatpak lists unused refs in its terminal prompt.',
                 ),
@@ -73,7 +81,7 @@ Future<void> showCleanup(
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('Close'),
+              child: Text(context.t('Close')),
             ),
           ],
         );
@@ -91,7 +99,7 @@ Future<void> _info(
 ) => showDialog<void>(
   context: context,
   builder: (ctx) => AlertDialog(
-    title: Text(heading),
+    title: Text(context.t(heading)),
     scrollable: true,
     content: SizedBox(
       width: 560,
@@ -105,7 +113,7 @@ Future<void> _info(
     actions: [
       TextButton(
         onPressed: () => Navigator.pop(ctx),
-        child: const Text('Close'),
+        child: Text(context.t('Close')),
       ),
     ],
   ),
@@ -123,7 +131,11 @@ Future<void> showPaths(
   return Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Text('$pkg · Shortest paths from explicitly installed packages'),
+      Text(
+        context.pt
+            ? '$pkg · Caminhos mais curtos desde pacotes explícitos'
+            : '$pkg · Shortest paths from explicitly installed packages',
+      ),
       if (paths.isEmpty)
         const Note(
           'No explicit root found in the paths checked. This alone does not mean the package is unused.',
@@ -179,7 +191,12 @@ Future<void> archNews(BuildContext context, Manager m) =>
       );
     }());
 
-List<String> updateSummary(Catalog c, Map<String, List<String>> batches) {
+List<String> updateSummary(
+  Catalog c,
+  Map<String, List<String>> batches, [
+  String Function(String)? translate,
+]) {
+  String label(String text) => translate?.call(text) ?? text;
   final counts = <String, int>{};
   bool kernel = false;
   for (final batch in batches.entries) {
@@ -192,10 +209,10 @@ List<String> updateSummary(Catalog c, Map<String, List<String>> batches) {
       final category = !native
           ? batch.key.split(':')[1]
           : p?.explicit == false
-          ? 'Dependencies'
+          ? label('Dependencies')
           : c.byPackage.containsKey(name)
-          ? 'Applications'
-          : 'Other packages';
+          ? label('Applications')
+          : label('Other packages');
       counts.update(category, (n) => n + 1, ifAbsent: () => 1);
       if (native && RegExp(r'^linux(-lts|-zen|-hardened)?$').hasMatch(name))
         kernel = true;
@@ -203,12 +220,12 @@ List<String> updateSummary(Catalog c, Map<String, List<String>> batches) {
   }
   return [
     for (final e in counts.entries) '${e.value} ${e.key}',
-    if (kernel) 'Kernel update · Plan a restart',
+    if (kernel) label('Kernel update · Plan a restart'),
   ];
 }
 
 Future<void> updateDetails(
-  BuildContext ctx,
+  BuildContext context,
   Manager m,
   Catalog c,
   Job job,
@@ -216,11 +233,11 @@ Future<void> updateDetails(
 ) async {
   final name = line.trim().split(RegExp(r'\s+')).first;
   if (job.kind == 'AUR') {
-    await showRecipes(ctx, m, name);
+    await showRecipes(context, m, name);
     return;
   }
   if (job.kind == 'Arch') {
-    await _info(ctx, name, () async {
+    await _info(context, name, () async {
       final change =
           await m.backend.read('arch-changes', {'package': name}) as Json;
       return Column(
@@ -233,8 +250,8 @@ Future<void> updateDetails(
             if ((change[key] as List).isNotEmpty) ...[
               Section(
                 key == 'added'
-                    ? 'New dependency declarations'
-                    : 'Removed dependency declarations',
+                    ? context.t('New dependency declarations')
+                    : context.t('Removed dependency declarations'),
               ),
               SelectableText(change[key].join(' · ')),
             ],
@@ -263,7 +280,7 @@ Future<void> updateDetails(
         [];
     if (offers.length == 1) {
       final o = offers.single;
-      await _info(ctx, name, () async {
+      await _info(context, name, () async {
         final current =
             await m.backend.read('flatpak-info', o.target) as String;
         final next =
@@ -296,5 +313,5 @@ Future<void> updateDetails(
       return;
     }
   }
-  await _info(ctx, name, Future.value(SelectableText(line)));
+  await _info(context, name, Future.value(SelectableText(line)));
 }

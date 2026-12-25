@@ -51,7 +51,7 @@ def sources(archive):
     # Only include project sources and public documentation.
     items = [".gitignore", ".fvmrc", "btw", "packaging", "LICENSE", "README.md", "docs",
              "catalog/src", "catalog/Cargo.toml", "catalog/Cargo.lock",
-             "app/lib", "app/linux", "app/pubspec.yaml", "app/pubspec.lock"]
+             "app/lib", "app/test", "app/linux", "app/pubspec.yaml", "app/pubspec.lock"]
 
     def select(info):
         if set(info.name.split("/")) & {"ephemeral", "__pycache__", ".dart_tool", "build"}:

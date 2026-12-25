@@ -2,7 +2,9 @@
 Type=Application
 Name=BTW
 GenericName=Package Manager
+GenericName[pt_BR]=Gerenciador de pacotes
 Comment=Browse and manage software on Arch Linux
+Comment[pt_BR]=Explore e gerencie programas no Arch Linux
 Exec=btw
 Icon=dev.btw.Catalog
 Terminal=false

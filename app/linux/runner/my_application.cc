@@ -16,6 +16,23 @@ static void first_frame_cb(MyApplication* self, FlView* view) {
   gtk_widget_show(gtk_widget_get_toplevel(GTK_WIDGET(view)));
 }
 
+// Send a single local URI to Flutter for inspection. A drop never applies a job.
+static void on_file_drop(GtkWidget*, GdkDragContext*, gint, gint,
+                         GtkSelectionData* data, guint, guint,
+                         gpointer channel) {
+  g_auto(GStrv) uris = gtk_selection_data_get_uris(data);
+  g_autofree gchar* host = nullptr;
+  g_autofree gchar* path = uris && uris[0] && !uris[1]
+      ? g_filename_from_uri(uris[0], &host, nullptr) : nullptr;
+  if (path && (!host || !*host || g_ascii_strcasecmp(host, "localhost") == 0) &&
+      g_utf8_validate(path, -1, nullptr)) {
+    g_autoptr(FlValue) argument = fl_value_new_string(path);
+    fl_method_channel_invoke_method(FL_METHOD_CHANNEL(channel), "drop",
+                                    argument, nullptr, nullptr, nullptr);
+  }
+  // GTK_DEST_DEFAULT_ALL already finishes the drop.
+}
+
 // Implements GApplication::activate.
 static void my_application_activate(GApplication* application) {
   MyApplication* self = MY_APPLICATION(application);
@@ -55,6 +72,17 @@ static void my_application_activate(GApplication* application) {
   gtk_widget_realize(GTK_WIDGET(view));
 
   fl_register_plugins(FL_PLUGIN_REGISTRY(view));
+
+  g_autoptr(FlStandardMethodCodec) codec = fl_standard_method_codec_new();
+  g_autoptr(FlMethodChannel) channel = fl_method_channel_new(
+      fl_engine_get_binary_messenger(fl_view_get_engine(view)),
+      "dev.btw.Catalog/files", FL_METHOD_CODEC(codec));
+  gtk_drag_dest_set(GTK_WIDGET(window), GTK_DEST_DEFAULT_ALL, nullptr, 0,
+                    GDK_ACTION_COPY);
+  gtk_drag_dest_add_uri_targets(GTK_WIDGET(window));
+  g_object_set_data_full(G_OBJECT(window), "btw-files", g_object_ref(channel),
+                         g_object_unref);
+  g_signal_connect(window, "drag-data-received", G_CALLBACK(on_file_drop), channel);
 
   gtk_widget_grab_focus(GTK_WIDGET(view));
 }

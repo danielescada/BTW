@@ -61,6 +61,26 @@ Catalog sample() => Catalog.fromJson({
   ],
 });
 void main() {
+  test('a refreshed destination cannot swallow the link that points to it', () {
+    final c = sample();
+    final first = c.original.first;
+    final second = c.original.last;
+    final variant = first.offers[1];
+    final key = c.linkKey(variant);
+    second.offers.add(
+      Offer(
+        kind: variant.kind,
+        origin: variant.origin,
+        package: variant.package,
+      ),
+    );
+    c.regroup({key: second.id});
+    expect(c.byPackage[variant.package], hasLength(2));
+    expect(
+      c.apps.firstWhere((app) => app.id == first.id).offers,
+      contains(variant),
+    );
+  });
   test('multiple filters must match the same variant', () {
     final catalog = sample();
     List<Application> hits(String q) => catalog.results(CatalogView.all, q);

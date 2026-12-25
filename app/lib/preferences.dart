@@ -68,6 +68,33 @@ class _PreferencesState extends State<Preferences> {
       [
         if (m.storageError != null) Note(m.storageError!, danger: true),
         const Section('Appearance'),
+        Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 20,
+          children: [
+            Text(context.t('Language')),
+            DropdownButton<String>(
+              value: m.language,
+              items: [
+                DropdownMenuItem(
+                  value: 'system',
+                  child: Text(context.t('System')),
+                ),
+                const DropdownMenuItem(
+                  value: 'pt',
+                  child: Text('Português (Brasil)'),
+                ),
+                const DropdownMenuItem(value: 'en', child: Text('English')),
+              ],
+              onChanged: (v) {
+                if (v != null) {
+                  m.language = v;
+                  m.save();
+                }
+              },
+            ),
+          ],
+        ),
         LayoutBuilder(
           builder: (context, box) {
             final columns = box.maxWidth >= 570 ? 4 : 2;
@@ -90,7 +117,7 @@ class _PreferencesState extends State<Preferences> {
         const SizedBox(height: 12),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
-          title: const Text('Show package names'),
+          title: Text(context.t('Show package names')),
           value: m.packagesShown,
           onChanged: (v) {
             m.packagesShown = v;
@@ -99,7 +126,7 @@ class _PreferencesState extends State<Preferences> {
         ),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
-          title: const Text('Show app summaries'),
+          title: Text(context.t('Show app summaries')),
           value: m.summariesShown,
           onChanged: (v) {
             m.summariesShown = v;
@@ -109,7 +136,9 @@ class _PreferencesState extends State<Preferences> {
         Divider(color: c.line),
         const Section('Source preferences'),
         Text(
-          'Bookmark a source and build in an app to remember your choice. Otherwise, BTW prefers installed copies, then follows this order.',
+          context.t(
+            'Bookmark a source and build in an app to remember your choice. Otherwise, BTW prefers installed copies, then follows this order.',
+          ),
           style: TextStyle(color: c.muted),
         ),
         const SizedBox(height: 10),
@@ -133,16 +162,18 @@ class _PreferencesState extends State<Preferences> {
               ),
               if (name == 'Snap' && !widget.catalog.tools.contains('snap'))
                 Text(
-                  'Unavailable',
+                  context.t('Unavailable'),
                   style: TextStyle(color: c.muted, fontSize: 13),
                 ),
               IconButton(
-                tooltip: 'Move $name up',
+                tooltip: context.pt ? 'Mover $name para cima' : 'Move $name up',
                 onPressed: i == 0 ? null : () => move(i, -1),
                 icon: const Icon(Icons.keyboard_arrow_up),
               ),
               IconButton(
-                tooltip: 'Move $name down',
+                tooltip: context.pt
+                    ? 'Mover $name para baixo'
+                    : 'Move $name down',
                 onPressed: i == m.order.length - 1 ? null : () => move(i, 1),
                 icon: const Icon(Icons.keyboard_arrow_down),
               ),
@@ -151,7 +182,7 @@ class _PreferencesState extends State<Preferences> {
         if (m.saved.isNotEmpty)
           ExpansionTile(
             tilePadding: EdgeInsets.zero,
-            title: Text('Saved choices · ${m.saved.length}'),
+            title: Text('${context.t('Saved choices')} · ${m.saved.length}'),
             children: [
               for (final entry in m.saved.entries)
                 ListTile(
@@ -180,7 +211,9 @@ class _PreferencesState extends State<Preferences> {
         Divider(color: c.line),
         const Section('Catalog data'),
         Text(
-          'Browsing starts from this computer’s local catalogs. These controls fetch fresh metadata without upgrading your software.',
+          context.t(
+            'Browsing starts from this computer’s local catalogs. These controls fetch fresh metadata without upgrading your software.',
+          ),
           style: TextStyle(color: c.muted),
         ),
         const SizedBox(height: 10),
@@ -201,9 +234,9 @@ class _PreferencesState extends State<Preferences> {
                 icon: const Icon(Icons.download_outlined, size: 17),
                 label: Text(
                   code == 'AUR'
-                      ? 'Refresh AUR names'
+                      ? context.t('Refresh AUR names')
                       : code == 'AppImages'
-                      ? 'Refresh AppImages'
+                      ? context.t('Refresh AppImages')
                       : 'Flatpak · $code',
                 ),
               ),
@@ -211,7 +244,9 @@ class _PreferencesState extends State<Preferences> {
         ),
         const SizedBox(height: 8),
         Text(
-          'AppImage refresh checks GitHub releases for Heroic, LocalSend, Obsidian and FreeCAD. Files are downloaded only when you apply an install or update.',
+          context.t(
+            'AppImage refresh checks GitHub releases for Heroic, LocalSend, Obsidian and FreeCAD. Files are downloaded only when you apply an install or update.',
+          ),
           style: TextStyle(color: c.muted, fontSize: 14),
         ),
         if (busy != null)
@@ -222,7 +257,7 @@ class _PreferencesState extends State<Preferences> {
         if (feedback != null) Note(feedback!, danger: failed),
         const SizedBox(height: 16),
         ExpansionTile(
-          title: const Text('Keyboard shortcuts'),
+          title: Text(context.t('Keyboard shortcuts')),
           tilePadding: EdgeInsets.zero,
           shape: const Border(),
           children: [
@@ -233,6 +268,8 @@ class _PreferencesState extends State<Preferences> {
               ('Ctrl+K', 'Open the queue'),
               ('Ctrl+,', 'Open settings'),
               ('F5', 'Reload local catalogs'),
+              ('Shift+F10', 'Actions for the focused app'),
+              ('Ctrl+Enter', 'Open the focused app'),
               ('Esc', 'Back or clear search'),
             ])
               Padding(
@@ -243,7 +280,7 @@ class _PreferencesState extends State<Preferences> {
                       flex: 2,
                       child: Text(keys, style: mono.copyWith(fontSize: 14)),
                     ),
-                    Expanded(flex: 4, child: Text(use)),
+                    Expanded(flex: 4, child: Text(context.t(use))),
                   ],
                 ),
               ),
@@ -251,16 +288,20 @@ class _PreferencesState extends State<Preferences> {
         ),
         const SizedBox(height: 8),
         Text(
-          'Try “heroic git” or “firefox flatpak” to search for a particular build or source. Press Enter to inspect it.',
+          context.t(
+            'Try “heroic git” or “firefox flatpak” to search for a particular build or source. Press Enter to inspect it.',
+          ),
           style: TextStyle(color: c.muted),
         ),
         ExpansionTile(
           tilePadding: EdgeInsets.zero,
           shape: const Border(),
-          title: const Text('Software list'),
+          title: Text(context.t('Software list')),
           children: [
-            const Text(
-              'Export explicit packages, app sources and preferences. Restore adds available software to the queue for review.',
+            Text(
+              context.t(
+                'Export explicit packages, app sources and preferences. Restore adds available software to the queue for review.',
+              ),
             ),
             Wrap(
               spacing: 14,
@@ -270,14 +311,14 @@ class _PreferencesState extends State<Preferences> {
                   onPressed: m.busy
                       ? null
                       : () => exportList(context, m, widget.catalog),
-                  label: const Text('Export software list'),
+                  label: Text(context.t('Export software list')),
                 ),
                 TextButton.icon(
                   icon: const Icon(Icons.file_download_outlined),
                   onPressed: m.busy
                       ? null
                       : () => restoreList(context, m, widget.catalog),
-                  label: const Text('Restore software list'),
+                  label: Text(context.t('Restore software list')),
                 ),
               ],
             ),
@@ -288,12 +329,12 @@ class _PreferencesState extends State<Preferences> {
           Padding(padding: const EdgeInsets.only(bottom: 3), child: Text(row)),
         for (final row in widget.catalog.warnings) Note(row, danger: true),
         const SizedBox(height: 20),
-        Text('BTW 0.0.5  ·  Arch Linux', style: TextStyle(color: c.muted)),
+        Text('BTW 0.1.0  ·  Arch Linux', style: TextStyle(color: c.muted)),
       ],
       trailing: TextButton.icon(
         onPressed: widget.back,
         icon: const Icon(Icons.arrow_back, size: 18),
-        label: const Text('Back'),
+        label: Text(context.t('Back')),
       ),
     );
   }
@@ -405,7 +446,7 @@ class _ThemeChoice extends StatelessWidget {
                 ],
                 Flexible(
                   child: Text(
-                    look.label,
+                    context.t(look.label),
                     style: TextStyle(
                       fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                       color: selected ? c.fern : c.ink,

@@ -190,7 +190,12 @@ Future<void> exportList(BuildContext context, Manager m, Catalog c) async {
       return;
     Storage(config: dest, state: dest).write(dest, data);
     if (context.mounted)
-      message(context, 'Exported ${(data["apps"] as List).length} entries.');
+      message(
+        context,
+        context.pt
+            ? '${(data["apps"] as List).length} itens exportados.'
+            : 'Exported ${(data["apps"] as List).length} entries.',
+      );
   } catch (e) {
     if (context.mounted) message(context, e.toString());
   }
@@ -219,14 +224,16 @@ Future<void> restoreList(BuildContext context, Manager m, Catalog c) async {
           final room = 256 - m.pending.length;
           return AlertDialog(
             scrollable: true,
-            title: const Text('Restore software list'),
+            title: Text(context.t('Restore software list')),
             content: SizedBox(
               width: 540,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    '${plan.present} installed · ${plan.missing.length} unavailable · ${count.clamp(0, room)} to queue',
+                    context.pt
+                        ? '${plan.present} instalados · ${plan.missing.length} indisponíveis · ${count.clamp(0, room)} para a fila'
+                        : '${plan.present} installed · ${plan.missing.length} unavailable · ${count.clamp(0, room)} to queue',
                   ),
                   if (count > room)
                     const Note(
@@ -236,10 +243,14 @@ Future<void> restoreList(BuildContext context, Manager m, Catalog c) async {
                     CheckboxListTile(
                       contentPadding: EdgeInsets.zero,
                       title: Text(
-                        'Include ${plan.matches.length} possible AUR matches',
+                        context.pt
+                            ? 'Incluir ${plan.matches.length} possíveis correspondências do AUR'
+                            : 'Include ${plan.matches.length} possible AUR matches',
                       ),
-                      subtitle: const Text(
-                        'Names alone cannot confirm their origin. Check every recipe before installing.',
+                      subtitle: Text(
+                        context.t(
+                          'Names alone cannot confirm their origin. Check every recipe before installing.',
+                        ),
                       ),
                       value: aur,
                       onChanged: (v) => set(() => aur = v!),
@@ -247,8 +258,8 @@ Future<void> restoreList(BuildContext context, Manager m, Catalog c) async {
                   if (plan.preferences.isNotEmpty)
                     CheckboxListTile(
                       contentPadding: EdgeInsets.zero,
-                      title: const Text(
-                        'Import appearance and source preferences',
+                      title: Text(
+                        context.t('Import appearance and source preferences'),
                       ),
                       value: prefs,
                       onChanged: (v) => set(() => prefs = v!),
@@ -262,7 +273,7 @@ Future<void> restoreList(BuildContext context, Manager m, Catalog c) async {
                         if (i >= items.length)
                           return ListTile(
                             title: Text(plan.missing[i - items.length]),
-                            subtitle: const Text('Unavailable · skipped'),
+                            subtitle: Text(context.t('Unavailable · skipped')),
                           );
                         final j = items[i];
                         return ListTile(
@@ -279,13 +290,13 @@ Future<void> restoreList(BuildContext context, Manager m, Catalog c) async {
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(ctx),
-                child: const Text('Cancel'),
+                child: Text(context.t('Cancel')),
               ),
               FilledButton(
                 onPressed: prefs || count > 0 && room > 0
                     ? () => Navigator.pop(ctx, true)
                     : null,
-                child: const Text('Restore selection'),
+                child: Text(context.t('Restore selection')),
               ),
             ],
           );
@@ -295,7 +306,12 @@ Future<void> restoreList(BuildContext context, Manager m, Catalog c) async {
     if (accept != true || !context.mounted || m.busy) return;
     if (prefs) plan.applyPreferences(m);
     final added = m.enqueueInstalls(items.where((j) => aur || j.kind != 'AUR'));
-    message(context, 'Added $added to the queue. Review before applying.');
+    message(
+      context,
+      context.pt
+          ? '$added na fila. Revise antes de aplicar.'
+          : 'Added $added to the queue. Review before applying.',
+    );
   } catch (e) {
     if (context.mounted) message(context, e.toString());
   }

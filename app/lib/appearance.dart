@@ -1,3 +1,5 @@
+import 'language.dart';
+export 'language.dart';
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
@@ -194,7 +196,7 @@ class Choice extends StatelessWidget {
             ],
             Flexible(
               child: Text(
-                text,
+                context.t(text),
                 style: TextStyle(
                   fontSize: 15,
                   height: 1.25,
@@ -292,7 +294,7 @@ class Section extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(top: 18, bottom: 9),
     child: Text(
-      text.toUpperCase(),
+      context.t(text).toUpperCase(),
       style: TextStyle(
         color: InkColors.of(context).muted,
         letterSpacing: 1.35,
@@ -325,7 +327,7 @@ class PageBody extends StatelessWidget {
             spacing: 12,
             runSpacing: 8,
             children: [
-              Text(heading, style: title.copyWith(fontSize: 30)),
+              Text(context.t(heading), style: title.copyWith(fontSize: 30)),
               ?trailing,
             ],
           ),
@@ -364,7 +366,7 @@ class Note extends StatelessWidget {
           const SizedBox(width: 10),
           Expanded(
             child: SelectableText(
-              text,
+              context.t(text),
               style: TextStyle(
                 color: danger ? color : c.ink,
                 height: 1.36,
@@ -396,7 +398,7 @@ class Picker<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = InkColors.of(context);
     return PopupMenuButton<T>(
-      tooltip: label(selected),
+      tooltip: context.t(label(selected)),
       initialValue: selected,
       onSelected: onPick,
       position: PopupMenuPosition.under,
@@ -405,7 +407,7 @@ class Picker<T> extends StatelessWidget {
           PopupMenuItem(
             value: v,
             child: Text(
-              label(v),
+              context.t(label(v)),
               style: TextStyle(
                 color: v == selected ? c.fern : c.ink,
                 fontWeight: v == selected ? FontWeight.bold : FontWeight.normal,
@@ -422,7 +424,7 @@ class Picker<T> extends StatelessWidget {
             const SizedBox(width: 6),
             Flexible(
               child: Text(
-                label(selected),
+                context.t(label(selected)),
                 style: TextStyle(fontSize: 15, color: c.muted),
               ),
             ),
@@ -441,7 +443,7 @@ void message(BuildContext context, String text) {
     SnackBar(
       behavior: SnackBarBehavior.floating,
       duration: const Duration(seconds: 3),
-      content: Text(text),
+      content: Text(context.t(text)),
     ),
   );
 }
@@ -457,15 +459,15 @@ Future<bool> confirm(
         context: context,
         builder: (ctx) => AlertDialog(
           scrollable: true,
-          title: Text(heading, style: title),
+          title: Text(context.t(heading), style: title),
           content: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 440),
-            child: Text(text),
+            child: Text(context.t(text)),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel'),
+              child: Text(context.t('Cancel')),
             ),
             FilledButton(
               style: danger
@@ -475,7 +477,7 @@ Future<bool> confirm(
                     )
                   : null,
               onPressed: () => Navigator.pop(ctx, true),
-              child: Text(action),
+              child: Text(context.t(action)),
             ),
           ],
         ),

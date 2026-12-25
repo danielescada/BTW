@@ -34,6 +34,10 @@ fn desktop(path: &Path) -> Option<(String, String, String)> {
     (!name.is_empty()).then(|| (name.into(), comment.into(), icon.into()))
 }
 
+pub fn visible(file: &str) -> bool {
+    desktop(&Path::new("/usr/share/applications").join(file)).is_some()
+}
+
 pub fn add_local(c: &mut Catalog, apps: &mut Apps, home: &Path, data: &Path) {
     let represented: HashSet<_> = apps
         .values()

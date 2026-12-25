@@ -54,7 +54,7 @@ struct Package {
     download: i64,
     provides: Vec<String>,
     explicit: bool,
-    #[serde(skip)]
+    #[serde(skip_serializing_if = "Vec::is_empty")]
     desktop: Vec<String>,
     #[serde(skip)]
     homepage: String,
@@ -99,7 +99,8 @@ fn pacman(c: &mut Catalog) -> Result<(), String> {
                 let name = std::str::from_utf8(f.name())
                     .ok()?
                     .strip_prefix("usr/share/applications/")?;
-                (name.ends_with(".desktop") && !name.contains('/')).then(|| name.to_owned())
+                (name.ends_with(".desktop") && !name.contains('/') && local::visible(name))
+                    .then(|| name.to_owned())
             })
             .collect();
         installed.insert(

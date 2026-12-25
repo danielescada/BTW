@@ -145,8 +145,10 @@ class PermissionSummary extends StatelessWidget {
       children: [
         const Section('Sandbox permissions'),
         if (access.isEmpty)
-          const Text(
-            'No common permissions recognized. Check the full metadata.',
+          Text(
+            context.t(
+              'No common permissions recognized. Check the full metadata.',
+            ),
           )
         else ...[
           for (final item in access.take(16))
@@ -157,13 +159,16 @@ class PermissionSummary extends StatelessWidget {
                 children: [
                   Expanded(
                     flex: 2,
-                    child: Text(item.label, style: TextStyle(color: c.muted)),
+                    child: Text(
+                      context.t(item.label),
+                      style: TextStyle(color: c.muted),
+                    ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
                     flex: 3,
                     child: Text(
-                      item.text,
+                      context.t(item.text),
                       style: TextStyle(
                         fontWeight: item.broad
                             ? FontWeight.w700
@@ -178,13 +183,15 @@ class PermissionSummary extends StatelessWidget {
             Text('See full metadata for ${access.length - 16} more entries.'),
           const SizedBox(height: 6),
           Text(
-            'These are declared permissions. Overrides and portal grants may change actual access.',
+            context.t(
+              'These are declared permissions. Overrides and portal grants may change actual access.',
+            ),
             style: TextStyle(fontSize: 14, color: c.muted),
           ),
         ],
         if (metadata.isNotEmpty)
           ExpansionTile(
-            title: const Text('Full Flatpak metadata'),
+            title: Text(context.t('Full Flatpak metadata')),
             tilePadding: EdgeInsets.zero,
             shape: const Border(),
             children: [
