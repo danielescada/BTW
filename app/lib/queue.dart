@@ -50,6 +50,15 @@ class QueuePage extends StatelessWidget {
     return PageBody(
       'Queue',
       [
+        if (manager.restored)
+          Note(
+            manager.interrupted
+                ? 'A previous operation was interrupted. Check what is installed and review the remaining queue again.'
+                : 'Restored your queue. Review it against the current catalog before applying.',
+            danger: manager.interrupted,
+          ),
+        if (manager.historyError != null)
+          Note(manager.historyError!, danger: true),
         if (manager.problem != null) Note(manager.problem!, danger: true),
         if (manager.pending.isEmpty) ...[
           const SizedBox(height: 54),
@@ -137,8 +146,7 @@ class QueuePage extends StatelessWidget {
               children: [
                 TextButton(
                   onPressed: () {
-                    manager.pending.clear();
-                    manager.resetReview();
+                    manager.clearQueue();
                   },
                   child: const Text('Clear queue'),
                 ),

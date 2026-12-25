@@ -3,6 +3,7 @@ import 'actions.dart';
 import 'appearance.dart';
 import 'catalog.dart';
 import 'manager.dart';
+import 'profiles.dart';
 
 class Preferences extends StatefulWidget {
   const Preferences(
@@ -253,12 +254,41 @@ class _PreferencesState extends State<Preferences> {
           'Try “heroic git” or “firefox flatpak” to search for a particular build or source. Press Enter to inspect it.',
           style: TextStyle(color: c.muted),
         ),
+        ExpansionTile(
+          tilePadding: EdgeInsets.zero,
+          shape: const Border(),
+          title: const Text('Software list'),
+          children: [
+            const Text(
+              'Export explicit packages, app sources and preferences. Restore adds available software to the queue for review.',
+            ),
+            Wrap(
+              spacing: 14,
+              children: [
+                TextButton.icon(
+                  icon: const Icon(Icons.file_upload_outlined),
+                  onPressed: m.busy
+                      ? null
+                      : () => exportList(context, m, widget.catalog),
+                  label: const Text('Export software list'),
+                ),
+                TextButton.icon(
+                  icon: const Icon(Icons.file_download_outlined),
+                  onPressed: m.busy
+                      ? null
+                      : () => restoreList(context, m, widget.catalog),
+                  label: const Text('Restore software list'),
+                ),
+              ],
+            ),
+          ],
+        ),
         const Section('On this computer'),
         for (final row in widget.catalog.inputs)
           Padding(padding: const EdgeInsets.only(bottom: 3), child: Text(row)),
         for (final row in widget.catalog.warnings) Note(row, danger: true),
         const SizedBox(height: 20),
-        Text('BTW 0.0.4  ·  Arch Linux', style: TextStyle(color: c.muted)),
+        Text('BTW 0.0.5  ·  Arch Linux', style: TextStyle(color: c.muted)),
       ],
       trailing: TextButton.icon(
         onPressed: widget.back,

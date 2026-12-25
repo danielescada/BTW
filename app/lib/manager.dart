@@ -124,6 +124,47 @@ class SourceChange {
 class Job {
   Job(this.data, {this.switching});
   final SourceChange? switching;
+  Json get draft => {
+    'job': data,
+    if (switching case final SourceChange s)
+      'switch': {
+        'app': s.appId,
+        'old': s.old.target,
+        'target': s.target.target,
+      },
+  };
+  static Job? restore(dynamic raw) {
+    if (raw is! Json || raw['job'] is! Json) return null;
+    final data = raw['job'] as Json;
+    if (!data.values.every((v) => v is String && v.length <= 8192) ||
+        ![...Manager.providers, 'Local'].contains(data['kind']) ||
+        !const [
+          'install',
+          'remove',
+          'upgrade',
+          'import',
+          'trash',
+          'replace',
+          'clean',
+        ].contains(data['action']))
+      return null;
+    if (raw['switch'] == null) return Job(data);
+    try {
+      final s = raw['switch'] as Json;
+      final change = SourceChange(
+        s['app'],
+        Offer.read(s['old']),
+        Offer.read(s['target']),
+      );
+      if (!SourceChange.canSwitch(change.old, change.target) ||
+          !mapEquals(change.install.data, data))
+        return null;
+      return change.install;
+    } catch (_) {
+      return null;
+    }
+  }
+
   factory Job.forOffer(Offer o, [String? op]) => Job({
     ...o.target,
     'action':
@@ -302,6 +343,7 @@ class Manager extends ChangeNotifier {
   final saved = <String, String>{};
   List<Json> history = [];
   final pending = <String, Job>{};
+  bool restored = false, interrupted = false;
   List<Plan> steps = [];
   final installedChanges = <SourceChange>[];
   final previousCopies = <SourceChange, Job>{};
@@ -382,6 +424,14 @@ class Manager extends ChangeNotifier {
     }
     try {
       final activity = storage!.read(storage!.state);
+      if (activity['queue'] case final List jobs) {
+        for (final raw in jobs.take(256)) {
+          final job = Job.restore(raw);
+          if (job != null) pending[job.id] = job;
+        }
+        restored = pending.isNotEmpty;
+        interrupted = restored && activity['processing'] == true;
+      }
       history = (activity['history'] as List? ?? [])
           .whereType<Json>()
           .where(
@@ -403,7 +453,11 @@ class Manager extends ChangeNotifier {
     if (files != null) {
       try {
         if (activity) {
-          files.write(files.state, {'history': history});
+          files.write(files.state, {
+            'history': history,
+            'queue': pending.values.map((j) => j.draft).toList(),
+            'processing': running || interrupted,
+          });
         } else {
           files.write(files.config, {
             'look': look.name,
@@ -423,7 +477,7 @@ class Manager extends ChangeNotifier {
         }
       } catch (e) {
         if (activity) {
-          historyError = 'History is available for this session only. $e';
+          historyError = 'Could not save the queue and history. $e';
         } else {
           settingsError = 'Settings apply for this session only. $e';
         }
@@ -467,6 +521,33 @@ class Manager extends ChangeNotifier {
     changed();
   }
 
+  void clearQueue() {
+    if (busy) return;
+    pending.clear();
+    restored = false;
+    interrupted = false;
+    resetReview();
+    save(activity: true);
+  }
+
+  int enqueueInstalls(Iterable<Job> jobs) {
+    if (busy) return 0;
+    int count = 0;
+    for (final j in jobs) {
+      if (pending.length >= 256) break;
+      if (!['install', 'import'].contains(j.action) ||
+          pending.containsKey(j.id))
+        continue;
+      pending[j.id] = j;
+      count++;
+    }
+    if (count > 0) {
+      resetReview();
+      save(activity: true);
+    }
+    return count;
+  }
+
   bool has(Job job) => pending[job.id]?.same(job) ?? false;
   bool toggle(Job job) {
     if (busy) return false;
@@ -477,6 +558,11 @@ class Manager extends ChangeNotifier {
       pending[job.id] = job;
     }
     resetReview();
+    if (pending.isEmpty) {
+      restored = false;
+      interrupted = false;
+    }
+    save(activity: true);
     return has(job);
   }
 
@@ -507,6 +593,8 @@ class Manager extends ChangeNotifier {
       if (steps.isEmpty) {
         throw ProviderFailure('The provider returned no steps.');
       }
+      restored = false;
+      interrupted = false;
       stage = Stage.review;
     } catch (e) {
       problem = e.toString();
@@ -518,6 +606,7 @@ class Manager extends ChangeNotifier {
   Future<void> apply() async {
     if (stage != Stage.review || steps.isEmpty) return;
     stage = Stage.running;
+    save(activity: true);
     stopAfterCurrent = false;
     problem = null;
     final console = Terminal(maxLines: 3500);
@@ -557,7 +646,7 @@ class Manager extends ChangeNotifier {
     } finally {
       console.write(problem == null ? '\r\nDone.\r\n' : '\r\nStopped.\r\n');
       stage = Stage.finished;
-      changed();
+      save(activity: true);
     }
   }
 
