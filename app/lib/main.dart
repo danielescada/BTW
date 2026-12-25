@@ -210,6 +210,7 @@ class _BrowserState extends State<Browser> {
     try {
       final data = await widget.loader();
       if (!mounted) return;
+      if (manager.links.isNotEmpty) data.regroup(manager.links);
       catalog = data;
       choices.clear();
       if (inventoryView == InventoryView.orphans) {
@@ -225,10 +226,38 @@ class _BrowserState extends State<Browser> {
     }
   }
 
+  int request = 0;
+  Future<void> lookup(String path, int ticket) async {
+    try {
+      final hits = (await manager.backend.read('owns', {'path': path}) as List)
+          .cast<String>();
+      if (!mounted || ticket != request || search.text.trim() != 'owns:$path')
+        return;
+      setState(() {
+        raw = [
+          for (final h in hits)
+            if (catalog!.native[h] case final Package p) p,
+        ];
+        looking = false;
+      });
+    } catch (e) {
+      if (mounted && ticket == request) {
+        setState(() => looking = false);
+        message(context, e.toString());
+      }
+    }
+  }
+
   void update() {
     delay?.cancel();
     suspended = null;
     if (!mounted || catalog == null) return;
+    final ticket = ++request;
+    final text = search.text.trim();
+    if (text.startsWith('owns:/') || text.startsWith('provides:')) {
+      page = PageKind.packages;
+      inventoryView = InventoryView.all;
+    }
     final scroll = packages ? packageScroll : appScroll;
     if (scroll.hasClients && scroll.offset != 0) scroll.jumpTo(0);
     setState(() {
@@ -237,7 +266,14 @@ class _BrowserState extends State<Browser> {
       query = next;
       open = null;
       looking = false;
-      if (packages) {
+      if (packages && text.startsWith('owns:/')) {
+        raw = [];
+        looking = true;
+        delay = Timer(
+          const Duration(milliseconds: 250),
+          () => lookup(text.substring(5), ticket),
+        );
+      } else if (packages) {
         raw = catalog!.raw(query, view: inventoryView, orphans: orphans);
       } else {
         shown = catalog!.results(
@@ -471,7 +507,11 @@ class _BrowserState extends State<Browser> {
     },
     style: const TextStyle(fontSize: 16),
     decoration: InputDecoration(
-      prefixIcon: const Icon(Icons.search, size: 20),
+      prefixIcon: const Tooltip(
+        message:
+            'source:aur  ·  installed:games  ·  duplicates\nsize:>1GB  ·  owns:/usr/bin/git  ·  provides:java-runtime',
+        child: Icon(Icons.search, size: 20),
+      ),
       suffixIcon: ValueListenableBuilder(
         valueListenable: search,
         builder: (_, value, _) => value.text.isEmpty
@@ -746,6 +786,11 @@ class _BrowserState extends State<Browser> {
               catalog: catalog!,
               selected: chosen(open!),
               bookmark: bookmark,
+              regroup: () {
+                choices.clear();
+                catalog!.regroup(manager.links);
+                update();
+              },
               position: 12 + (width - 24) * (selected % columns + .5) / columns,
               choose: (o) => setState(() => choices[open!.id] = o),
               close: close,
@@ -864,6 +909,8 @@ class _BrowserState extends State<Browser> {
       case PageKind.packages:
         break;
     }
+    if (packages && looking)
+      return const Center(child: CircularProgressIndicator());
     if (packages ? raw.isEmpty : shown.isEmpty) {
       return Center(
         child: Wrap(

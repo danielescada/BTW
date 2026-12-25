@@ -27,6 +27,7 @@ pub(crate) struct App {
     pub summary: String,
     pub icon: String,
     pub homepage: String,
+    pub categories: Vec<String>,
     pub offers: Vec<Offer>,
 }
 pub(crate) type Apps = BTreeMap<String, App>;
@@ -327,6 +328,7 @@ pub fn match_projects(apps: &mut Apps) {
         };
         let source = apps.remove(other).unwrap();
         let target = apps.get_mut(keep).unwrap();
+        target.categories.extend(source.categories);
         for mut offer in source.offers {
             offer.evidence = format!("Matched by {why} · {}", offer.evidence);
             target.add(offer);

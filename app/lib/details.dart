@@ -14,6 +14,7 @@ class Details extends StatelessWidget {
     required this.selected,
     required this.choose,
     required this.bookmark,
+    required this.regroup,
     required this.close,
     required this.position,
   });
@@ -22,7 +23,95 @@ class Details extends StatelessWidget {
   final Catalog catalog;
   final Offer selected;
   final ValueChanged<Offer> choose;
-  final VoidCallback bookmark;
+  final VoidCallback bookmark, regroup;
+
+  String facts(Offer o) {
+    final p = app.metadata[o];
+    return [
+      switch (o.kind) {
+        'Flatpak' => 'Sandbox · ${o.origin.split(' · ').last} installation',
+        'AUR' =>
+          o.build == 'Prebuilt'
+              ? 'Community recipe · Prebuilt binary'
+              : 'Community recipe · Local build',
+        'Arch' => 'Native package',
+        'AppImage' => 'Standalone executable',
+        'Snap' => 'Snap · ${o.channel}',
+        _ => 'Local installation',
+      },
+      if (p != null && p.download > 0 && o.installed.isEmpty)
+        '${bytes(p.download)} archive',
+      if (p != null && p.size > 0) '${bytes(p.size)} on disk',
+    ].join('  ·  ');
+  }
+
+  Future<void> edit(BuildContext context, Offer o, String action) async {
+    final key = catalog.linkKey(o);
+    if (action == 'link') {
+      String filter = '';
+      final destination = await showDialog<String>(
+        context: context,
+        builder: (ctx) => StatefulBuilder(
+          builder: (ctx, set) {
+            final results = catalog.original
+                .where(
+                  (a) =>
+                      a.id != app.id &&
+                      a.id != catalog.owners[o] &&
+                      !a.offers.any((x) => x.key == o.key) &&
+                      a.index.contains(filter),
+                )
+                .toList();
+            return AlertDialog(
+              title: Text('Link ${o.package} to…'),
+              content: SizedBox(
+                width: 440,
+                height: 380,
+                child: Column(
+                  children: [
+                    TextField(
+                      autofocus: true,
+                      onChanged: (s) =>
+                          set(() => filter = s.trim().toLowerCase()),
+                      decoration: const InputDecoration(
+                        hintText: 'Find another app',
+                      ),
+                    ),
+                    Expanded(
+                      child: ListView.builder(
+                        itemCount: results.length,
+                        itemBuilder: (_, i) => ListTile(
+                          title: Text(results[i].name),
+                          subtitle: Text(results[i].id),
+                          onTap: () => Navigator.pop(ctx, results[i].id),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('Cancel'),
+                ),
+              ],
+            );
+          },
+        ),
+      );
+      if (destination == null || !context.mounted) return;
+      manager.links[key] = destination;
+    } else if (action == 'reset') {
+      manager.links.remove(key);
+    } else {
+      manager.links[key] = '';
+    }
+    manager.save();
+    if (context.mounted) Navigator.pop(context);
+    regroup();
+  }
+
   final VoidCallback close;
   final double position;
 
@@ -61,6 +150,27 @@ class Details extends StatelessWidget {
                       onPressed: () => Navigator.pop(context, o),
                       child: Text(o == selected ? 'Selected' : 'Inspect'),
                     ),
+                    if (catalog.owners.containsKey(o))
+                      PopupMenuButton<String>(
+                        tooltip: 'Edit grouping',
+                        onSelected: (value) => edit(context, o, value),
+                        itemBuilder: (_) => [
+                          if (app.offers.length > 1)
+                            const PopupMenuItem(
+                              value: 'separate',
+                              child: Text('Separate this package'),
+                            ),
+                          const PopupMenuItem(
+                            value: 'link',
+                            child: Text('Link to another app'),
+                          ),
+                          if (manager.links.containsKey(catalog.linkKey(o)))
+                            const PopupMenuItem(
+                              value: 'reset',
+                              child: Text('Restore original grouping'),
+                            ),
+                        ],
+                      ),
                   ],
                 ),
                 SelectableText(o.package, style: mono.copyWith(fontSize: 14)),
@@ -73,7 +183,12 @@ class Details extends StatelessWidget {
                   ),
                 const SizedBox(height: 5),
                 Text(
-                  o.evidence,
+                  [
+                    facts(o),
+                    if (manager.links.containsKey(catalog.linkKey(o)))
+                      'Grouped manually on this device',
+                    o.evidence,
+                  ].join('\n'),
                   style: TextStyle(color: c.muted, fontSize: 14),
                 ),
                 const SizedBox(height: 6),
@@ -245,6 +360,7 @@ class Details extends StatelessWidget {
             selected.versionText,
             style: TextStyle(fontSize: 14, color: c.muted),
           ),
+        Text(facts(selected), style: TextStyle(color: c.muted, fontSize: 14)),
         if (selected.possible)
           const Text(
             'Unverified name match',
@@ -308,7 +424,7 @@ class Details extends StatelessWidget {
               style: TextButton.styleFrom(padding: EdgeInsets.zero),
               child: const Text('Details'),
             ),
-            if (app.offers.length > 1)
+            if (app.offers.length > 1 || catalog.owners.containsKey(selected))
               TextButton.icon(
                 onPressed: () => explain(context),
                 style: TextButton.styleFrom(
@@ -317,7 +433,9 @@ class Details extends StatelessWidget {
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
                 icon: const Icon(Icons.account_tree_outlined, size: 16),
-                label: const Text('Why grouped?'),
+                label: Text(
+                  app.offers.length > 1 ? 'Why grouped?' : 'Grouping',
+                ),
               ),
           ],
         ),

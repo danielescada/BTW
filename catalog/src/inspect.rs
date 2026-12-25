@@ -369,6 +369,21 @@ pub fn request(op: &str, obj: Value) -> Result<Value, String> {
     let pkg = field("package");
     match op {
         "updates" => updates(field("kind"), field("origin")),
+        "owns" => {
+            let path = field("path");
+            if !Path::new(path).is_absolute()
+                || path.len() > 4096
+                || path.chars().any(char::is_control)
+            {
+                return Err("Enter an absolute path after owns:".into());
+            }
+            Ok(json!(clean_lines(timed_query(
+                10,
+                "/usr/bin/pacman",
+                &["-Qoq", "--", path],
+                &[0, 1]
+            )?)))
+        }
         "package" => package(pkg, field("origin")),
         "aur-info" => aur_info(pkg),
         "recipes" => recipes(pkg),

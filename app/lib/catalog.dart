@@ -122,8 +122,35 @@ enum InventoryView {
 /// hiding the other choices. A bare search keeps the exact package logic.
 class SearchPhrase {
   SearchPhrase(String query) {
-    words = query.split(RegExp(r'\s+')).where((s) => s.isNotEmpty).toList();
-    if (words.length > 1) {
+    final input = query
+        .split(RegExp(r'\s+'))
+        .where((s) => s.isNotEmpty)
+        .toList();
+    final keep = <String>[];
+    for (final word in input) {
+      final size = RegExp(
+        r'^size:([<>]=?)(\d+(?:\.\d+)?)([kmgt]?)(i?b)?$',
+      ).firstMatch(word);
+      if (size != null) {
+        final units = ['', 'k', 'm', 'g', 't'];
+        limit = double.parse(size[2]!) * (1 << (10 * units.indexOf(size[3]!)));
+        comparison = size[1];
+      } else if (word.startsWith('source:') &&
+          providers.containsKey(word.substring(7))) {
+        source = providers[word.substring(7)];
+      } else if (word == 'duplicates') {
+        duplicates = true;
+      } else if (word.startsWith('provides:') && word.length > 9) {
+        provides = word.substring(9);
+      } else if (word.startsWith('installed:')) {
+        installed = true;
+        if (word.length > 10) keep.add(word.substring(10));
+      } else {
+        keep.add(word);
+      }
+    }
+    words = keep;
+    if (source == null && words.length > 1) {
       final kinds = words.where(providers.containsKey).toSet();
       if (kinds.length == 1) {
         source = providers[kinds.first];
@@ -138,25 +165,53 @@ class SearchPhrase {
     'snap': 'Snap',
     'appimage': 'AppImage',
   };
-  String? source;
+  static bool structured(String value) =>
+      value.contains(' ') || value.contains(':') || value == 'duplicates';
+  String? source, provides, comparison;
+  bool installed = false, duplicates = false;
+  double? limit;
+  bool accepts(Package? p) {
+    if (provides != null &&
+        p?.lower != provides &&
+        !(p?.provides.contains(provides) ?? false))
+      return false;
+    if (limit == null) return true;
+    if (p == null || p.size <= 0) return false;
+    return switch (comparison) {
+      '>' => p.size > limit!,
+      '<' => p.size < limit!,
+      '>=' => p.size >= limit!,
+      _ => p.size <= limit!,
+    };
+  }
+
   late final List<String> words;
 
   List<Offer> choices(Application app) {
+    if (duplicates && app.installations.length < 2) return [];
     final needed = words
-        .where((t) => !app.descriptionIndex.contains(t))
+        .where((t) => !app.descriptionIndex.contains(t) && !app.category(t))
         .toList();
-    if (source == null && needed.isEmpty) return app.offers;
+    if (!installed &&
+        limit == null &&
+        provides == null &&
+        source == null &&
+        needed.isEmpty)
+      return app.offers;
     // All variant-specific words must fit a single offer. An AUR -git
     // package and a stable Flatpak do not imply a Flatpak -git release.
     return [
       for (final o in app.offers)
         if ((source == null || source == o.kind) &&
+            (!installed || o.installed.isNotEmpty) &&
+            accepts(app.metadata[o]) &&
             (needed.isEmpty || needed.every(app.offerIndex[o]!.contains)))
           o,
     ];
   }
 
   bool matchesPackage(Package p) {
+    if ((installed && p.installed.isEmpty) || !accepts(p)) return false;
     if (source != null &&
         p.kind != source &&
         !(source == 'AUR' && p.aurMatch)) {
@@ -180,6 +235,7 @@ class Application {
     this.summary = '',
     this.icon = '',
     this.homepage = '',
+    this.categories = const [],
   });
   factory Application.read(Json data) => Application(
     id: data['id'],
@@ -187,10 +243,24 @@ class Application {
     summary: data['summary'] ?? '',
     icon: data['icon'] ?? '',
     homepage: data['homepage'] ?? '',
+    categories: (data['categories'] as List? ?? []).cast<String>(),
     offers: (data['offers'] as List).cast<Json>().map(Offer.read).toList(),
   );
   final String id, name, summary, icon, homepage;
   final List<Offer> offers;
+  final List<String> categories;
+  final metadata = <Offer, Package>{};
+  bool category(String word) => categories.contains(
+    const {
+          'games': 'game',
+          'jogos': 'game',
+          'browsers': 'webbrowser',
+          'navegador': 'webbrowser',
+          'musica': 'music',
+          'music': 'audiovideo',
+        }[word] ??
+        word,
+  );
   late final String lower = name.toLowerCase();
   late final String descriptionIndex = '$name $id $summary'.toLowerCase();
   late final Map<Offer, String> offerIndex = {
@@ -225,7 +295,7 @@ class Application {
         if (o.package.toLowerCase() == query) return o;
       }
     }
-    final narrowed = query.contains(' ')
+    final narrowed = SearchPhrase.structured(query)
         ? SearchPhrase(query).choices(this)
         : offers;
     final eligible = narrowed.isEmpty ? offers : narrowed;
@@ -273,12 +343,15 @@ class Package {
     this.description = '',
     this.explicit = false,
     this.size = 0,
+    this.download = 0,
+    this.provides = const [],
     this.aurMatch = false,
     this.ref,
   });
   final String name, source, version, installed, description;
   final bool explicit, aurMatch;
-  final int size;
+  final int size, download;
+  final List<String> provides;
   final Offer? ref;
   late final lower = name.toLowerCase();
   bool matches(Offer o) {
@@ -332,13 +405,9 @@ class Catalog {
           .map(Application.read)
           .where((a) => a.offers.isNotEmpty)
           .toList() {
-    final names = <String, int>{};
     final seen = <String>{};
     for (final app in apps) {
-      names.update(app.lower, (n) => n + 1, ifAbsent: () => 1);
       for (final o in app.offers) {
-        final entries = byPackage.putIfAbsent(o.package, () => []);
-        if (entries.isEmpty || entries.last != app) entries.add(app);
         if (!['Arch', 'AUR', 'Local'].contains(o.kind) && seen.add(o.key)) {
           packages.add(
             Package(
@@ -353,7 +422,7 @@ class Catalog {
         }
       }
     }
-    duplicates = names.keys.where((name) => names[name]! > 1).toSet();
+
     final foreign = <String>{
       for (final Json p in data['packages'])
         if (p['repo'] == 'Local' && p['installed'] != '') p['name'] as String,
@@ -370,10 +439,13 @@ class Catalog {
         installed: p['installed'],
         description: p['description'],
         size: p['size'] ?? 0,
+        download: p['download'] ?? 0,
+        provides: (p['provides'] as List? ?? const []).cast<String>(),
         explicit: p['explicit'] ?? false,
         aurMatch: p['repo'] == 'Local' && aurMatches.contains(p['name']),
       );
       packages.add(pkg);
+      records["${pkg.source}/${pkg.name}"] = pkg;
       if (pkg.installed.isNotEmpty) native[pkg.name] = pkg;
     }
     for (final String name in data['aur']) {
@@ -396,6 +468,64 @@ class Catalog {
       );
     }
     packages.sort((a, b) => a.lower.compareTo(b.lower));
+    original = List.unmodifiable(apps);
+    for (final a in apps) {
+      for (final o in a.offers) {
+        owners[o] = a.id;
+      }
+    }
+    regroup({});
+  }
+
+  late final List<Application> original;
+  final owners = <Offer, String>{};
+  final records = <String, Package>{};
+  String linkKey(Offer o) => jsonEncode([owners[o], o.key]);
+
+  void regroup(Map<String, String> links) {
+    final base = {for (final a in original) a.id: a};
+    final groups = <String, List<Offer>>{};
+    final names = <String, int>{};
+    for (final a in original) {
+      for (final o in a.offers) {
+        final key = links.isEmpty ? '' : linkKey(o);
+        final to = links[key];
+        final id = to == ''
+            ? 'separate:$key'
+            : base.containsKey(to)
+            ? to!
+            : a.id;
+        final group = groups.putIfAbsent(id, () => []);
+        if (!group.any((item) => item.key == o.key)) group.add(o);
+      }
+    }
+    apps.clear();
+    byPackage.clear();
+    for (final e in groups.entries) {
+      final b = base[e.key];
+      final a = Application(
+        id: e.key,
+        name: b?.name ?? e.value.first.package,
+        icon: b?.icon ?? '',
+        summary: b?.summary ?? '',
+        homepage: b?.homepage ?? '',
+        categories: b?.categories ?? [],
+        offers: e.value,
+      );
+      apps.add(a);
+      names.update(a.lower, (n) => n + 1, ifAbsent: () => 1);
+      for (final o in a.offers) {
+        final list = byPackage.putIfAbsent(o.package, () => []);
+        if (list.lastOrNull != a) list.add(a);
+        final p = o.kind == 'Arch'
+            ? records['${o.origin}/${o.package}']
+            : o.installed.isNotEmpty && ['Local', 'AUR'].contains(o.kind)
+            ? native[o.package]
+            : null;
+        if (p != null) a.metadata[o] = p;
+      }
+    }
+    duplicates = names.keys.where((n) => names[n]! > 1).toSet();
     apps.sort((a, b) {
       final count = b.count.compareTo(a.count);
       if (count != 0) return count;
@@ -403,13 +533,14 @@ class Catalog {
       return a.lower.compareTo(b.lower);
     });
   }
+
   final List<String> warnings, inputs;
   final Set<String> tools;
   final List<Application> apps;
   final packages = <Package>[];
   final byPackage = <String, List<Application>>{};
   final native = <String, Package>{};
-  late final Set<String> duplicates;
+  late Set<String> duplicates;
 
   List<Application> matches(Package p) => [
     for (final app in byPackage[p.name] ?? const <Application>[])
@@ -422,7 +553,7 @@ class Catalog {
     SortBy sort = SortBy.choices,
     Map<String, String> saved = const {},
   }) {
-    final phrase = query.contains(' ') ? SearchPhrase(query) : null;
+    final phrase = SearchPhrase.structured(query) ? SearchPhrase(query) : null;
     final rankQuery = phrase?.words.join(' ') ?? query;
     final list = apps
         .where(
@@ -440,7 +571,7 @@ class Catalog {
           (a) =>
               query.isEmpty ||
               (phrase == null
-                  ? a.index.contains(query)
+                  ? a.index.contains(query) || a.category(query)
                   : phrase.choices(a).isNotEmpty),
         )
         .toList();
@@ -467,7 +598,7 @@ class Catalog {
     Set<String> orphans = const {},
   }) {
     if (query.isEmpty && view == InventoryView.all) return packages;
-    final phrase = query.contains(' ') ? SearchPhrase(query) : null;
+    final phrase = SearchPhrase.structured(query) ? SearchPhrase(query) : null;
     final needle = phrase?.words.join(' ') ?? query;
     final exact = <Package>[], prefix = <Package>[], other = <Package>[];
     for (final p in packages) {
@@ -486,6 +617,9 @@ class Catalog {
         _ => p.kind == view.label,
       };
       if (!include) continue;
+      if (phrase?.duplicates == true &&
+          !matches(p).any((a) => a.installations.length > 1))
+        continue;
       if (query.isEmpty) {
         other.add(p);
       } else {

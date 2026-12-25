@@ -250,6 +250,7 @@ class Manager extends ChangeNotifier {
   bool packagesShown = true, summariesShown = true;
   SortBy sort = SortBy.choices;
   List<String> order = List.of(providers);
+  final links = <String, String>{};
   final saved = <String, String>{};
   List<Json> history = [];
   final pending = <String, Job>{};
@@ -293,6 +294,11 @@ class Manager extends ChangeNotifier {
           .whereType<String>()
           .where(providers.contains);
       order = {...prefs, ...providers}.toList();
+      if (c['links'] case final Json items) {
+        for (final e in items.entries) {
+          if (e.value is String) links[e.key] = e.value;
+        }
+      }
       if (c['saved'] case final Map<String, dynamic> items) {
         for (final entry in items.entries) {
           final key = entry.value;
@@ -334,6 +340,7 @@ class Manager extends ChangeNotifier {
             'sort': sort.name,
             'order': order,
             'saved': saved,
+            'links': links,
             'packages': packagesShown,
             'summaries': summariesShown,
           });

@@ -11,6 +11,7 @@ struct Component {
     id: String,
     name: String,
     summary: String,
+    categories: Vec<String>,
     homepage: String,
     package: String,
     bundle: String,
@@ -47,6 +48,13 @@ fn components(xml: &str, mut visit: impl FnMut(Component)) -> Result<(), String>
                     id: child(n, "id"),
                     name: child(n, "name"),
                     summary: child(n, "summary"),
+                    categories: n
+                        .descendants()
+                        .filter(|c| c.has_tag_name("category"))
+                        .filter_map(|c| c.text())
+                        .take(32)
+                        .map(str::to_lowercase)
+                        .collect(),
                     homepage: n
                         .children()
                         .find(|s| s.has_tag_name("url") && s.attribute("type") == Some("homepage"))
@@ -121,6 +129,11 @@ fn insert(apps: &mut Apps, component: &Component, mut offer: Offer, icons: &Path
     let id = canonical(&component.id);
     let a = apps.entry(id.into()).or_default();
     a.id = id.into();
+    for category in &component.categories {
+        if !a.categories.contains(category) {
+            a.categories.push(category.clone());
+        }
+    }
     if a.homepage.is_empty() {
         a.homepage = component.homepage.clone();
     }

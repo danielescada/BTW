@@ -50,6 +50,8 @@ struct Package {
     installed: String,
     description: String,
     size: i64,
+    download: i64,
+    provides: Vec<String>,
     explicit: bool,
     #[serde(skip)]
     desktop: Vec<String>,
@@ -109,6 +111,12 @@ fn pacman(c: &mut Catalog) -> Result<(), String> {
                 homepage: pkg.url().unwrap_or_default().into(),
                 description: pkg.desc().unwrap_or_default().into(),
                 size: pkg.isize(),
+                download: 0,
+                provides: pkg
+                    .provides()
+                    .into_iter()
+                    .map(|v| v.name().to_owned())
+                    .collect(),
                 explicit: pkg.reason() == alpm::PackageReason::Explicit,
                 desktop,
             },
@@ -143,6 +151,12 @@ fn pacman(c: &mut Catalog) -> Result<(), String> {
                 homepage: pkg.url().unwrap_or_default().into(),
                 description: pkg.desc().unwrap_or_default().into(),
                 size: local.as_ref().map_or(pkg.isize(), |p| p.size),
+                download: pkg.size(),
+                provides: pkg
+                    .provides()
+                    .into_iter()
+                    .map(|v| v.name().to_owned())
+                    .collect(),
                 explicit: local.as_ref().is_some_and(|p| p.explicit),
                 desktop: local.map(|p| p.desktop).unwrap_or_default(),
             });
