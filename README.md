@@ -26,6 +26,8 @@ sha256sum --check --ignore-missing SHA256SUMS &&
 
 Abra **BTW** pelo menu ou execute `btw` como usuário comum. Para testar sem instalar, extraia a [versão portátil](https://github.com/danielescada/BTW/releases/download/0.1.0/btw-0.1.0-linux-x86_64.tar.gz) e execute `./btw/btw` na pasta de extração. Ela também requer as bibliotecas do Arch.
 
+[Atualizar a partir da 0.0.1](docs/guia.md#atualizar-o-btw) · [Código-fonte](https://github.com/danielescada/BTW/releases/download/0.1.0/btw-0.1.0-source.tar.gz) · [Guia em português](docs/guia.md)
+
 ### Primeiros passos
 
 1. Pressione **Ctrl+F** e busque `firefox` ou `heroic source:aur`. Para localizar bibliotecas e utilitários, abra **Pacotes** com **Ctrl+2**.
@@ -41,7 +43,7 @@ Abra **BTW** pelo menu ou execute `btw` como usuário comum. Para testar sem ins
 - **Fila e lista de programas.** Retome uma fila pendente ou exporte sua seleção em JSON para outro computador. A restauração pede uma nova revisão.
 - **Integração com o desktop.** Abra apps instalados com um clique duplo ou arraste um arquivo `.AppImage` ou `.pkg.tar.zst` para conferir os detalhes.
 
-O catálogo inicial usa os dados locais. Consulte o [guia em português](docs/guia.md) para [configurar as fontes](docs/guia.md#fontes-de-aplicativos) ou [compilar o BTW](docs/guia.md#compilação).
+O catálogo começa com os dados locais. Se uma fonte estiver faltando, veja [como configurá-la](docs/guia.md#fontes-de-aplicativos).
 
 ## English
 
@@ -58,6 +60,8 @@ sha256sum --check --ignore-missing SHA256SUMS &&
 
 Launch **BTW** from the desktop menu or run `btw` as a regular user. To try it without installing, extract the [portable archive](https://github.com/danielescada/BTW/releases/download/0.1.0/btw-0.1.0-linux-x86_64.tar.gz) and run `./btw/btw` from the extraction directory. The portable build also requires Arch system libraries.
 
+[Upgrade from 0.0.1](docs/guide.md#updating-btw) · [Source code](https://github.com/danielescada/BTW/releases/download/0.1.0/btw-0.1.0-source.tar.gz) · [English guide](docs/guide.md)
+
 ### Getting started
 
 1. Press **Ctrl+F** and search for `firefox` or `heroic source:aur`. Open **Packages** with **Ctrl+2** to look up libraries and command-line tools.
@@ -73,4 +77,4 @@ Launch **BTW** from the desktop menu or run `btw` as a regular user. To try it w
 - **Queue and software list.** Resume a pending queue or export your selection as JSON for another computer. Restoring requires a fresh review.
 - **Desktop integration.** Double-click an installed app to open it or drop an `.AppImage` or `.pkg.tar.zst` file to inspect it.
 
-BTW starts with local catalog data. See the [English guide](docs/guide.md) to [configure sources](docs/guide.md#app-sources) or [build BTW](docs/guide.md#building).
+BTW starts with local catalog data. If a source is missing, see [how to configure it](docs/guide.md#app-sources).

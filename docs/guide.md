@@ -2,6 +2,20 @@
 
 [README](../README.md#english) · [Português](guia.md)
 
+## Updating BTW
+
+Let any running operation finish before closing BTW. Download the files for [release 0.1.0](https://github.com/danielescada/BTW/releases/tag/0.1.0) into a new directory.
+
+| How you run BTW | How to update |
+| --- | --- |
+| Arch package | Follow the [installation steps](../README.md#install-010). Pacman upgrades the installed copy. Check the version with `pacman -Q btw`. |
+| Portable build | Extract `btw-0.1.0-linux-x86_64.tar.gz` into an empty directory and run `./btw/btw`. Keep `lib` and `data` next to the executable. |
+| Built from source | Extract `btw-0.1.0-source.tar.gz`, enter the `btw` directory and follow the [build instructions](#building). |
+
+To check downloads, save `SHA256SUMS` in the same directory and run `sha256sum --check --ignore-missing SHA256SUMS`. Look for `OK` next to the file you chose. The checksums cover the release attachments. GitHub packages its automatic ZIP and TAR downloads differently.
+
+The release’s optional `PKGBUILD` uses the matching portable archive in the same directory to build the Arch package with `makepkg`.
+
 ## Building
 
 Use Arch Linux x86_64 with `pacman` and `libalpm`, Rust with Cargo, Git, Clang, CMake, Ninja, `pkgconf` and GTK 3. Install FVM and run `fvm install` in the project root to get the Flutter version pinned in [`.fvmrc`](../.fvmrc). The first build needs an internet connection to download dependencies.

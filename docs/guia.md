@@ -2,6 +2,20 @@
 
 [README](../README.md#português) · [English](guide.md)
 
+## Atualizar o BTW
+
+Antes de fechar o BTW, aguarde a conclusão de qualquer operação em andamento. Baixe os arquivos da [versão 0.1.0](https://github.com/danielescada/BTW/releases/tag/0.1.0) para uma pasta nova.
+
+| Como você usa o BTW | Como atualizar |
+| --- | --- |
+| Pacote do Arch | Siga os [passos de instalação](../README.md#instalar-a-versão-010). O pacman atualiza a cópia instalada. Confira a versão com `pacman -Q btw`. |
+| Versão portátil | Extraia `btw-0.1.0-linux-x86_64.tar.gz` em uma pasta vazia e abra `./btw/btw`. Mantenha as pastas `lib` e `data` ao lado do executável. |
+| Compilação própria | Extraia `btw-0.1.0-source.tar.gz`, entre na pasta `btw` e siga as [instruções de compilação](#compilação). |
+
+Para verificar os downloads, salve `SHA256SUMS` na mesma pasta e execute `sha256sum --check --ignore-missing SHA256SUMS`. Confira se o arquivo escolhido aparece com `OK`. As somas são dos anexos da release. Os arquivos ZIP e TAR gerados automaticamente pelo GitHub têm conteúdo empacotado de outra forma.
+
+O `PKGBUILD` da release é opcional. Ele usa o arquivo portátil da mesma versão, colocado na mesma pasta, para gerar o pacote do Arch com `makepkg`.
+
 ## Compilação
 
 Use Arch Linux x86_64 com `pacman` e `libalpm`, Rust com Cargo, Git, Clang, CMake, Ninja, `pkgconf` e GTK 3. Instale o FVM e, na raiz do projeto, execute `fvm install` para obter o Flutter indicado em [`.fvmrc`](../.fvmrc). A primeira compilação precisa de internet para baixar as dependências.
